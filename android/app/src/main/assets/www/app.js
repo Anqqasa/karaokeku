@@ -6,6 +6,12 @@ const $ = id => document.getElementById(id);
 const Native = window.KaraokeNative || null;
 const CATEGORIES = ['Dangdut','Koplo','Pop Indonesia','Nostalgia','Duet','Religi','Daerah','Anak'];
 const REMOTE_URL = 'https://karaokeku-delta.vercel.app/?remote=1';
+const SEARCH_API = 'https://karaokeku-delta.vercel.app/api/search?q=';
+const UPDATE_API = 'https://karaokeku-delta.vercel.app/api/update';
+const APP_VERSION_CODE = 2;
+const APP_VERSION_NAME = '0.1.1';
+let pendingUpdate = null;
+let searchState = {status:'idle', query:'', items:[], error:''};
 
 let mode = localStorage.getItem('kk-mode') || 'youtube';
 let category = '';
@@ -50,16 +56,47 @@ function renderModes(){
   $('catList').innerHTML = CATEGORIES.map((c,i)=>
     `<button class="cat ${category===c?'on':''}" data-cat="${esc(c)}" type="button"><i>${String(i+1).padStart(2,'0')}</i>${esc(c)}</button>`).join('');
   document.querySelectorAll('.cat').forEach(b=>b.onclick=()=>{
-    category = category===b.dataset.cat ? '' : b.dataset.cat;
-    if(category){ $('searchInput').value = category; }
-    renderModes(); renderContent();
-    if(category && mode==='youtube') doSearch();
+    if(category===b.dataset.cat){
+      // Ketuk kategori aktif lagi = batalkan: kolom dikosongkan, hasil direset.
+      category = '';
+      if($('searchInput').value===b.dataset.cat) $('searchInput').value = '';
+      searchState = {status:'idle', query:'', items:[], error:''};
+      syncClearBtn(); renderModes(); renderContent();
+      return;
+    }
+    category = b.dataset.cat;
+    $('searchInput').value = category;
+    syncClearBtn(); renderModes(); renderContent();
+    if(mode==='youtube') doSearch();
   });
 }
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;save();renderModes();renderContent();});
 
 function renderContent(){
   if(mode==='youtube'){
+    let body = '';
+    if(searchState.status==='loading'){
+      body = `<div class="empty-box"><b>Mencari lagu…</b>Sebentar, versi karaoke untuk “${esc(searchState.query)}” sedang dicarikan.</div>`;
+    } else if(searchState.status==='error'){
+      body = `<div class="empty-box"><b>Pencarian gagal</b>${esc(searchState.error)}<br><button class="cream-btn" id="retrySearch" type="button" style="margin-top:14px">Coba lagi</button></div>`;
+    } else if(searchState.status==='done' && searchState.items.length){
+      body = `<p class="label" style="margin:16px 0 4px">Hasil untuk “${esc(searchState.query)}” · ${searchState.items.length} video karaoke</p>` +
+        searchState.items.map((it,i)=>`
+        <div class="row result-row" data-result="${i}">
+          <span class="num">${String(i+1).padStart(2,'0')}</span>
+          <img class="thumb" src="${esc(it.thumbnail)}" alt="" loading="lazy">
+          <div class="result-main"><b class="title">${esc(it.title)}</b>
+          <small>${esc(it.channel)}${it.duration?' · '+esc(it.duration):''}${it.viewsText?' · '+esc(it.viewsText)+' x ditonton':''}</small></div>
+          <div class="row-actions">
+            <button class="play-btn" data-play-result="${i}" type="button">Putar</button>
+            <button class="add-btn" data-queue-result="${i}" type="button">+ Antrean</button>
+          </div>
+        </div>`).join('');
+    } else if(searchState.status==='done'){
+      body = `<div class="empty-box"><b>Tidak ketemu</b>Tidak ada video karaoke untuk “${esc(searchState.query)}”. Coba judul atau penyanyi lain.</div>`;
+    } else {
+      body = `<div class="empty-box"><b>Belum ada lagu</b>Cari lagu dulu untuk mulai. Hasilnya tampil di sini, ketuk lagu pilihanmu untuk diputar atau masuk antrean.</div>`;
+    }
     $('content').innerHTML = `
       <div class="hero">
         <div>
@@ -69,8 +106,18 @@ function renderContent(){
         </div>
         <img src="panggung-1.jpg" alt="Suasana panggung karaoke">
       </div>
-      <div class="empty-box"><b>Belum ada lagu</b>Cari lagu dulu untuk mulai. Hasil pencarian YouTube dibuka di dalam aplikasi, ketuk video karaoke pilihanmu.</div>
+      ${body}
       <p class="fineprint">Lagu diputar lewat pemutar resmi YouTube dengan tombol KaraokeKu. Iklan mengikuti YouTube kecuali memakai YouTube Premium.</p>`;
+    const ytItem = it => ({type:'youtube', id:it.id, title:it.title, sub:it.channel||'YouTube'});
+    document.querySelectorAll('[data-play-result]').forEach(b=>b.onclick=e=>{e.stopPropagation();playNow(ytItem(searchState.items[+b.dataset.playResult]));});
+    document.querySelectorAll('[data-queue-result]').forEach(b=>b.onclick=e=>{e.stopPropagation();addQueue(ytItem(searchState.items[+b.dataset.queueResult]));});
+    document.querySelectorAll('[data-result]').forEach(r=>r.onclick=()=>{
+      const it = searchState.items[+r.dataset.result];
+      pendingChoice = ytItem(it);
+      $('chooseTitle').textContent = it.title;
+      $('chooseOverlay').hidden = false;
+    });
+    const retry = $('retrySearch'); if(retry) retry.onclick = doSearch;
   } else {
     const rows = files.map((f,i)=>`
       <div class="row">
@@ -118,11 +165,47 @@ function doSearch(){
     return;
   }
   if(!q){ toast('Ketik judul lagu atau penyanyi dulu.'); return; }
-  if(Native) Native.openYouTubeSearch(q);
-  else window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q+' karaoke'),'_blank');
+  searchState = {status:'loading', query:q, items:[], error:''};
+  renderContent();
+  const ctrl = ('AbortController' in window) ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(()=>ctrl.abort(), 20000) : null;
+  fetch(SEARCH_API + encodeURIComponent(q), ctrl ? {signal:ctrl.signal} : {})
+    .then(r=>r.json().then(d=>({ok:r.ok, d})))
+    .then(({ok,d})=>{
+      if(timer) clearTimeout(timer);
+      if(searchState.query!==q) return;
+      if(!ok || d.error) throw new Error(d.error || 'Server pencarian bermasalah.');
+      searchState = {status:'done', query:q, items:Array.isArray(d.items)?d.items:[], error:''};
+      renderContent();
+    })
+    .catch(e=>{
+      if(timer) clearTimeout(timer);
+      if(searchState.query!==q) return;
+      searchState = {status:'error', query:q, items:[],
+        error: (e && e.name==='AbortError') ? 'Pencarian terlalu lama. Periksa koneksi internet lalu coba lagi.'
+          : 'Tidak bisa mengambil hasil pencarian. Periksa koneksi internet lalu coba lagi.'};
+      renderContent();
+    });
 }
 $('searchBtn').onclick = doSearch;
 $('searchInput').addEventListener('keydown', e=>{ if(e.key==='Enter') doSearch(); });
+function syncClearBtn(){ $('clearSearch').hidden = !$('searchInput').value; }
+// Mengedit/menghapus isi kolom manual mematikan kategori aktif,
+// dan tulisan kategori tidak boleh muncul lagi sendiri.
+$('searchInput').addEventListener('input', ()=>{
+  syncClearBtn();
+  if(category && $('searchInput').value!==category){
+    category = '';
+    renderModes();
+  }
+});
+$('clearSearch').onclick = ()=>{
+  $('searchInput').value = '';
+  category = '';
+  searchState = {status:'idle', query:'', items:[], error:''};
+  syncClearBtn(); renderModes(); renderContent();
+  $('searchInput').focus();
+};
 
 window.onYouTubeChosen = function(id){
   pendingChoice = {type:'youtube', id:id, title:'Lagu YouTube', sub:'YouTube'};
@@ -223,7 +306,17 @@ function playYouTube(item){
           else if(e.data===YT.PlayerState.PAUSED){ setPlayIcon(false); if(Native) Native.pauseScoring(); }
           else if(e.data===YT.PlayerState.ENDED){ onSongEnded(); }
         },
-        onError:()=>toast('Video ini tidak bisa diputar di dalam aplikasi. Coba video karaoke lain.')
+        onError:()=>{
+          // Video menolak diputar di aplikasi: tawarkan hasil pencarian berikutnya.
+          const alt = (searchState.items||[]).find(x=>x.id!==item.id && x.embeddable!==false);
+          if(alt){
+            toast('Video itu tidak mengizinkan diputar di aplikasi. Mencoba video karaoke lain…');
+            playNow({type:'youtube', id:alt.id, title:alt.title, sub:alt.channel||'YouTube'});
+          } else {
+            toast('Video ini tidak bisa diputar di dalam aplikasi. Kembali dan pilih video karaoke lain.');
+            $('ctlBack').click();
+          }
+        }
       }
     });
   };
@@ -235,7 +328,7 @@ function playYouTube(item){
 }
 function playFile(item){
   const isVideo = (item.mime||'').startsWith('video');
-  const src = 'file://' + item.path;
+  const src = 'https://karaokeku-delta.vercel.app/app/localfile?path=' + encodeURIComponent(item.path);
   $('stageMedia').innerHTML = isVideo
     ? `<video id="filePlayer" src="${esc(src)}" autoplay playsinline></video>`
     : `<div class="audio-backdrop"><img src="panggung-1.jpg" alt=""><h2>${esc(item.title)}</h2><p>File Saya · tanpa iklan</p></div><audio id="filePlayer" src="${esc(src)}" autoplay></audio>`;
@@ -513,11 +606,58 @@ window.onAndroidBack = function(){
   if(!$('stage').hidden){ $('ctlBack').click(); }
 };
 
+/* ---------- Cek update ---------- */
+function checkUpdate(manual){
+  const status = $('updateStatus');
+  if(manual && status) status.textContent = 'Mengecek update…';
+  fetch(UPDATE_API, {cache:'no-store'})
+    .then(r=>r.json())
+    .then(d=>{
+      if(d && d.versionCode > APP_VERSION_CODE){
+        pendingUpdate = d;
+        $('updateTitle').textContent = 'KaraokeKu ' + (d.versionName || '') + ' tersedia';
+        $('updateNotes').textContent = d.notes || '';
+        $('updateProgress').hidden = true;
+        $('updateNow').disabled = false;
+        $('updateOverlay').hidden = false;
+        if(status) status.textContent = 'Ada versi baru: ' + (d.versionName || d.versionCode) + '.';
+      } else if(status){
+        status.textContent = 'Sudah versi terbaru (' + APP_VERSION_NAME + '). Dicek ' +
+          new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}) + '.';
+      }
+    })
+    .catch(()=>{ if(manual && status) status.textContent = 'Gagal mengecek update. Periksa koneksi internet.'; });
+}
+$('checkUpdateBtn').onclick = ()=>checkUpdate(true);
+$('updateLater').onclick = ()=>{ $('updateOverlay').hidden = true; };
+$('updateNow').onclick = ()=>{
+  if(!pendingUpdate) return;
+  if(!Native || !Native.downloadUpdate){ toast('Unduh update hanya bisa dari aplikasi KaraokeKu.'); return; }
+  $('updateNow').disabled = true;
+  $('updateProgress').hidden = false;
+  $('updateProgress').textContent = 'Mengunduh… 0%';
+  Native.downloadUpdate(pendingUpdate.apkUrl, pendingUpdate.sha256 || '');
+};
+window.onUpdateProgress = function(pct){
+  $('updateProgress').hidden = false;
+  $('updateProgress').textContent = 'Mengunduh… ' + pct + '%';
+};
+window.onUpdateReady = function(){
+  $('updateProgress').textContent = 'Unduhan selesai. Ketuk Pasang pada layar Android untuk memasang update.';
+};
+window.onUpdateError = function(msg){
+  $('updateNow').disabled = false;
+  $('updateProgress').hidden = false;
+  $('updateProgress').textContent = msg || 'Unduh update gagal. Coba lagi.';
+};
+
 /* ---------- Mulai ---------- */
 renderModes();
 renderContent();
 renderQueue();
 refreshStatus();
+$('updateVersionLabel').textContent = 'KaraokeKu ' + APP_VERSION_NAME;
+setTimeout(()=>checkUpdate(false), 1200);
 if(Native){
   let p={}; try{ p=JSON.parse(Native.getPermissions()); }catch(e){}
   if(!p.mic){ renderPerms(); renderQr(); $('permOverlay').hidden=false; }

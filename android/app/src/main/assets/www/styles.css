@@ -154,3 +154,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
   .ctl.main span{display:inline}
   .ctl{padding:12px 14px}
 }
+
+.result-row{grid-template-columns:34px 128px minmax(0,1fr) auto;cursor:pointer}
+.result-row .thumb{width:128px;height:72px;object-fit:cover;border-radius:8px;background:var(--green-3);display:block}
+.result-main{min-width:0}
+@media (max-width:900px){.result-row{grid-template-columns:28px 96px minmax(0,1fr)}.result-row .thumb{width:96px;height:54px}.result-row .row-actions{grid-column:2/4}}
+
+.clear-search{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:50%;background:var(--green-3);color:var(--cream);cursor:pointer}
+.clear-search[hidden]{display:none}

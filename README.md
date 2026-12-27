@@ -132,3 +132,35 @@ Batas jujurnya:
 - File lagu besar tidak disimpan sebagai binary di PostgreSQL. Simpan file di penyimpanan lokal/object storage/Google Drive, lalu simpan metadata dan kuncinya di `song_files`.
 - Kode ruangan untuk QR Remote bukan pengganti login. Aksi penting seperti mengubah pengaturan, menghapus antrean orang lain, atau mengelola file tetap harus memeriksa pemilik/anggota ruangan di aplikasi.
 - Lagu YouTube diputar lewat pemutar resmi YouTube. Database hanya menyimpan metadata seperti `youtube_video_id`, channel, jumlah putaran, dan jumlah suka.
+
+## Pencarian lagu (0.1.1)
+
+Pencarian tidak lagi membuka halaman hasil YouTube di WebView (tampil kosong
+di perangkat). Aplikasi memanggil `GET /api/search?q=...` di Vercel; server
+mengambil hasil pencarian YouTube, menambahkan kata `karaoke` di belakang
+layar, menyaring video yang tidak mengizinkan embed, dan mengembalikan JSON
+(id, judul, channel, durasi, jumlah ditonton, thumbnail resmi). Hasil tampil
+sebagai daftar bernomor di dalam aplikasi. Jalur ini tanpa API key; bila
+nanti ada YouTube Data API key, endpoint bisa diganti resmi tanpa mengubah
+aplikasi. UI aplikasi dimuat dengan origin https (berkas tetap lokal) karena
+pemutar resmi YouTube menolak embed dari origin `file://`.
+
+## Update aplikasi
+
+Aplikasi mengecek `GET /api/update` otomatis setiap dibuka dan lewat tombol
+Cek Update di Pengaturan. Bila ada versi lebih baru, APK diunduh di dalam
+aplikasi dengan progres, SHA-256 diverifikasi, lalu Android meminta
+persetujuan pasang (tidak bisa senyap untuk APK sideload). APK disajikan
+`GET /api/apk` dari potongan statis `update-parts/` (batas unggah deployment).
+
+Menerbitkan versi berikutnya:
+
+1. Naikkan `versionCode`/`versionName` (`android/app/build.gradle` dan
+   `android/build-manual.sh`), build dengan `bash android/build-manual.sh`
+   memakai kunci tanda tangan yang sama agar bisa update menimpa.
+2. Salin APK ke `KaraokeKu.apk` di akar repo, jalankan
+   `bash scripts/split-apk.sh`.
+3. Perbarui `api/update.js`: versionCode, versionName, catatan, sha256 baru.
+4. Deploy ulang proyek Vercel `karaokeku` (termasuk `api/` dan
+   `update-parts/`), lalu uji `/api/update` dan unduhan `/api/apk`
+   (ukuran dan SHA-256 harus cocok).

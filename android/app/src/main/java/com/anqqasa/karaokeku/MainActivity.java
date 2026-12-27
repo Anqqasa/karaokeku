@@ -27,6 +27,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -39,6 +40,9 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -57,8 +61,6 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private FrameLayout root;
-    private FrameLayout searchOverlay;
-    private WebView searchWeb;
     private Scorer scorer;
 
     @Override
@@ -90,7 +92,88 @@ public class MainActivity extends Activity {
             }
         });
 
-        web.loadUrl("file:///android_asset/www/index.html");
+        // Muat UI dengan origin https (berkas tetap dari aset lokal lewat
+        // intercept di bawah): pemutar resmi YouTube menolak embed dari
+        // origin file:// (error 150/153), terbukti di pengujian.
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return serveLocal(request);
+            }
+        });
+        try {
+            String html = new String(readAsset("www/index.html"), "UTF-8");
+            web.loadDataWithBaseURL("https://karaokeku-delta.vercel.app/app/", html,
+                    "text/html", "UTF-8", null);
+        } catch (Exception e) {
+            web.loadUrl("file:///android_asset/www/index.html");
+        }
+    }
+
+    private byte[] readAsset(String name) throws Exception {
+        try (InputStream in = getAssets().open(name)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[16384]; int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    private WebResourceResponse serveLocal(WebResourceRequest request) {
+        try {
+            Uri uri = request.getUrl();
+            if (!"karaokeku-delta.vercel.app".equals(uri.getHost())) return null;
+            String path = uri.getPath() == null ? "" : uri.getPath();
+            if (path.equals("/app/localfile")) {
+                String filePath = uri.getQueryParameter("path");
+                if (filePath == null) return null;
+                File f = new File(filePath);
+                if (!f.exists()) return null;
+                String mime = filePath.toLowerCase().endsWith(".mp4") ? "video/mp4"
+                        : filePath.toLowerCase().endsWith(".mkv") ? "video/x-matroska"
+                        : filePath.toLowerCase().endsWith(".webm") ? "video/webm" : "audio/mpeg";
+                String range = request.getRequestHeaders().get("Range");
+                long len = f.length();
+                if (range != null && range.startsWith("bytes=")) {
+                    String[] parts = range.substring(6).split("-", 2);
+                    long start = parts[0].isEmpty() ? 0 : Long.parseLong(parts[0]);
+                    long end = (parts.length < 2 || parts[1].isEmpty()) ? len - 1
+                            : Math.min(len - 1, Long.parseLong(parts[1]));
+                    java.io.FileInputStream fis = new java.io.FileInputStream(f);
+                    fis.skip(start);
+                    InputStream limited = new java.io.FilterInputStream(fis) {
+                        long remaining = end - start + 1;
+                        @Override public int read(byte[] b, int off, int l) throws java.io.IOException {
+                            if (remaining <= 0) return -1;
+                            int n = super.read(b, off, (int) Math.min(l, remaining));
+                            if (n > 0) remaining -= n;
+                            return n;
+                        }
+                    };
+                    java.util.Map<String, String> headers = new java.util.HashMap<>();
+                    headers.put("Content-Range", "bytes " + start + "-" + end + "/" + len);
+                    headers.put("Accept-Ranges", "bytes");
+                    headers.put("Content-Length", String.valueOf(end - start + 1));
+                    return new WebResourceResponse(mime, null, 206, "Partial Content", headers, limited);
+                }
+                java.util.Map<String, String> headers = new java.util.HashMap<>();
+                headers.put("Accept-Ranges", "bytes");
+                headers.put("Content-Length", String.valueOf(len));
+                return new WebResourceResponse(mime, null, 200, "OK", headers,
+                        new java.io.FileInputStream(f));
+            }
+            if (path.startsWith("/app/")) {
+                String name = "www/" + path.substring(5);
+                if (name.contains("..")) return null;
+                String mime = name.endsWith(".css") ? "text/css"
+                        : name.endsWith(".js") ? "text/javascript"
+                        : name.endsWith(".jpg") ? "image/jpeg"
+                        : name.endsWith(".ttf") ? "font/ttf" : "text/html";
+                return new WebResourceResponse(mime, "UTF-8",
+                        new java.io.ByteArrayInputStream(readAsset(name)));
+            }
+        } catch (Exception ignored) { }
+        return null;
     }
 
     private void configureWebView(WebView w) {
@@ -127,87 +210,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (searchOverlay != null && searchOverlay.getVisibility() == View.VISIBLE) {
-            closeSearch();
-            return;
-        }
         callJs("window.onAndroidBack && onAndroidBack()");
     }
 
     private void callJs(String script) {
         runOnUiThread(() -> { if (web != null) web.evaluateJavascript(script, null); });
-    }
-
-    // ---------- Pencarian YouTube resmi di dalam aplikasi ----------
-    private void openYouTubeSearch(String query) {
-        runOnUiThread(() -> {
-            if (searchOverlay == null) buildSearchOverlay();
-            searchOverlay.setVisibility(View.VISIBLE);
-            applyImmersive();
-            String q = Uri.encode(query + " karaoke");
-            searchWeb.loadUrl("https://www.youtube.com/results?search_query=" + q);
-        });
-    }
-
-    private void buildSearchOverlay() {
-        searchOverlay = new FrameLayout(this);
-        searchOverlay.setBackgroundColor(Color.parseColor("#0E2A23"));
-
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
-
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(16), dp(10), dp(16), dp(10));
-        bar.setBackgroundColor(Color.parseColor("#0E2A23"));
-
-        Button back = new Button(this);
-        back.setText("‹  Kembali ke KaraokeKu");
-        back.setTextColor(Color.parseColor("#F4EAD8"));
-        back.setBackgroundColor(Color.parseColor("#1D4438"));
-        back.setOnClickListener(v -> closeSearch());
-        bar.addView(back, new LinearLayout.LayoutParams(-2, dp(48)));
-
-        TextView hint = new TextView(this);
-        hint.setText("  Ketuk video karaoke yang dipilih, lagu langsung diputar layar penuh di KaraokeKu.");
-        hint.setTextColor(Color.parseColor("#A9BDA9"));
-        hint.setTextSize(15);
-        bar.addView(hint, new LinearLayout.LayoutParams(0, -2, 1f));
-
-        column.addView(bar, new LinearLayout.LayoutParams(-1, -2));
-
-        searchWeb = new WebView(this);
-        configureWebView(searchWeb);
-        searchWeb.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                String id = youtubeId(request.getUrl().toString());
-                if (id != null) {
-                    closeSearch();
-                    callJs("window.onYouTubeChosen && onYouTubeChosen(" + JSONObject.quote(id) + ")");
-                    return true;
-                }
-                return false;
-            }
-        });
-        column.addView(searchWeb, new LinearLayout.LayoutParams(-1, 0, 1f));
-        searchOverlay.addView(column, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(searchOverlay, new FrameLayout.LayoutParams(-1, -1));
-    }
-
-    private void closeSearch() {
-        runOnUiThread(() -> {
-            if (searchOverlay != null) searchOverlay.setVisibility(View.GONE);
-            if (searchWeb != null) searchWeb.loadUrl("about:blank");
-            applyImmersive();
-        });
-    }
-
-    private static String youtubeId(String url) {
-        if (url == null) return null;
-        Matcher m = Pattern.compile("(?:youtube\\.com/(?:watch\\?[^#]*v=|shorts/|embed/|live/)|youtu\\.be/)([A-Za-z0-9_-]{6,})").matcher(url);
-        return m.find() ? m.group(1) : null;
     }
 
     // ---------- File Saya ----------
@@ -340,6 +347,60 @@ public class MainActivity extends Activity {
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
+    // ---------- Update aplikasi ----------
+    private void downloadAndInstall(String url, String expectedSha) {
+        try {
+            File dir = new File(getCacheDir(), "updates");
+            if (!dir.exists()) dir.mkdirs();
+            File out = new File(dir, "KaraokeKu.apk");
+            HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(20000); conn.setReadTimeout(60000);
+            conn.setRequestProperty("User-Agent", "KaraokeKu-Android");
+            if (conn.getResponseCode() != 200) throw new Exception("Server menjawab " + conn.getResponseCode());
+            long total = conn.getContentLengthLong();
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
+                byte[] buf = new byte[16384]; int n; long done = 0; int lastPct = -1;
+                while ((n = in.read(buf)) > 0) {
+                    fos.write(buf, 0, n); md.update(buf, 0, n); done += n;
+                    if (total > 0) {
+                        int pct = (int) (done * 100 / total);
+                        if (pct != lastPct) { lastPct = pct;
+                            callJs("window.onUpdateProgress && onUpdateProgress(" + pct + ")"); }
+                    }
+                }
+            }
+            if (expectedSha != null && !expectedSha.isEmpty()) {
+                StringBuilder hex = new StringBuilder();
+                for (byte b : md.digest()) hex.append(String.format("%02x", b));
+                if (!hex.toString().equalsIgnoreCase(expectedSha.trim()))
+                    throw new Exception("Berkas update tidak cocok (SHA-256 beda). Unduh dibatalkan.");
+            }
+            callJs("window.onUpdateReady && onUpdateReady()");
+            runOnUiThread(() -> installUpdate(out));
+        } catch (Exception e) {
+            callJs("window.onUpdateError && onUpdateError("
+                    + JSONObject.quote("Unduh update gagal: " + e.getMessage()) + ")");
+        }
+    }
+
+    private void installUpdate(File apk) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            callJs("window.onUpdateError && onUpdateError("
+                    + JSONObject.quote("Izinkan KaraokeKu memasang aplikasi di layar Android yang terbuka, lalu tekan Unduh & Pasang lagi.")
+                    + ")");
+            Intent settings = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(settings);
+            return;
+        }
+        Uri uri = Uri.parse("content://com.anqqasa.karaokeku.updateprovider/KaraokeKu.apk");
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(intent);
+    }
+
     public class Bridge {
         @JavascriptInterface public String getStatus() { return statusJson().toString(); }
         @JavascriptInterface public String getPermissions() { return permissionsJson().toString(); }
@@ -359,7 +420,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void pickFiles() { runOnUiThread(MainActivity.this::pickFiles); }
-        @JavascriptInterface public void openYouTubeSearch(String query) { openYouTubeSearch(query); }
+
+        @JavascriptInterface
+        public void downloadUpdate(String url, String sha256) {
+            new Thread(() -> downloadAndInstall(url, sha256), "karaokeku-update").start();
+        }
 
         @JavascriptInterface
         public void startScoring(String title) {
