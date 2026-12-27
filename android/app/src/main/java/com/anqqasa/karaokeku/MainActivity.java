@@ -72,6 +72,8 @@ public class MainActivity extends Activity {
     private SpeechRecognizer speech;
     private String voiceTarget = "home";
     private boolean pendingVoice = false;
+    private File pendingInstallApk = null;
+    private boolean awaitingInstallPermission = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -217,7 +219,17 @@ public class MainActivity extends Activity {
         if (hasFocus) applyImmersive();
     }
 
-    @Override protected void onResume() { super.onResume(); applyImmersive(); }
+    @Override protected void onResume() {
+        super.onResume(); applyImmersive();
+        if (awaitingInstallPermission && pendingInstallApk != null && pendingInstallApk.exists()) {
+            if (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) {
+                awaitingInstallPermission = false;
+                installUpdate(pendingInstallApk);
+            } else {
+                callJs("window.onUpdateReady && onUpdateReady(true)");
+            }
+        }
+    }
 
     @Override
     public void onBackPressed() {
@@ -369,30 +381,41 @@ public class MainActivity extends Activity {
             File dir = new File(getCacheDir(), "updates");
             if (!dir.exists()) dir.mkdirs();
             File out = new File(dir, "KaraokeKu.apk");
+            File tmp = new File(dir, "KaraokeKu.apk.part");
             HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(20000); conn.setReadTimeout(60000);
             conn.setRequestProperty("User-Agent", "KaraokeKu-Android");
             if (conn.getResponseCode() != 200) throw new Exception("Server menjawab " + conn.getResponseCode());
             long total = conn.getContentLengthLong();
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
+            long doneTotal = 0;
+            try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(tmp)) {
                 byte[] buf = new byte[16384]; int n; long done = 0; int lastPct = -1;
                 while ((n = in.read(buf)) > 0) {
                     fos.write(buf, 0, n); md.update(buf, 0, n); done += n;
                     if (total > 0) {
-                        int pct = (int) (done * 100 / total);
+                        int pct = Math.min(99, (int) (done * 100 / total));
                         if (pct != lastPct) { lastPct = pct;
                             callJs("window.onUpdateProgress && onUpdateProgress(" + pct + ")"); }
                     }
                 }
             }
+            if (total > 0 && tmp.length() != total)
+                throw new Exception("Unduhan tidak utuh (" + tmp.length() + " dari " + total + " byte). Coba lagi.");
+            if (tmp.length() < 100000) throw new Exception("Berkas update terlalu kecil. Coba lagi.");
             if (expectedSha != null && !expectedSha.isEmpty()) {
                 StringBuilder hex = new StringBuilder();
                 for (byte b : md.digest()) hex.append(String.format("%02x", b));
                 if (!hex.toString().equalsIgnoreCase(expectedSha.trim()))
                     throw new Exception("Berkas update tidak cocok (SHA-256 beda). Unduh dibatalkan.");
             }
-            callJs("window.onUpdateReady && onUpdateReady()");
+            if (out.exists()) out.delete();
+            if (!tmp.renameTo(out)) throw new Exception("Berkas update gagal disiapkan. Coba lagi.");
+            pendingInstallApk = out;
+            callJs("window.onUpdateProgress && onUpdateProgress(100)");
+            boolean needsPermission = Build.VERSION.SDK_INT >= 26
+                    && !getPackageManager().canRequestPackageInstalls();
+            callJs("window.onUpdateReady && onUpdateReady(" + needsPermission + ")");
             runOnUiThread(() -> installUpdate(out));
         } catch (Exception e) {
             callJs("window.onUpdateError && onUpdateError("
@@ -401,15 +424,16 @@ public class MainActivity extends Activity {
     }
 
     private void installUpdate(File apk) {
+        pendingInstallApk = apk;
         if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-            callJs("window.onUpdateError && onUpdateError("
-                    + JSONObject.quote("Izinkan KaraokeKu memasang aplikasi di layar Android yang terbuka, lalu tekan Unduh & Pasang lagi.")
-                    + ")");
+            awaitingInstallPermission = true;
+            callJs("window.onUpdateReady && onUpdateReady(true)");
             Intent settings = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + getPackageName()));
             startActivity(settings);
             return;
         }
+        awaitingInstallPermission = false;
         Uri uri = Uri.parse("content://com.anqqasa.karaokeku.updateprovider/KaraokeKu.apk");
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(uri, "application/vnd.android.package-archive");
@@ -596,6 +620,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void downloadUpdate(String url, String sha256) {
             new Thread(() -> downloadAndInstall(url, sha256), "karaokeku-update").start();
+        }
+
+        @JavascriptInterface
+        public void installDownloadedUpdate() {
+            runOnUiThread(() -> {
+                File apk = pendingInstallApk != null ? pendingInstallApk
+                        : new File(getCacheDir(), "updates/KaraokeKu.apk");
+                if (apk.exists() && apk.length() > 100000) installUpdate(apk);
+                else callJs("window.onUpdateError && onUpdateError("
+                        + JSONObject.quote("Berkas update belum ada. Ketuk Unduh & Pasang lagi.") + ")");
+            });
         }
 
         @JavascriptInterface

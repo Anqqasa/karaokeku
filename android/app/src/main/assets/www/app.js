@@ -9,8 +9,8 @@ const REMOTE_BASE = 'https://karaokeku-delta.vercel.app/?remote=1&room=';
 const ROOM_API = 'https://karaokeku-delta.vercel.app/api/room';
 const SEARCH_API = 'https://karaokeku-delta.vercel.app/api/search?q=';
 const UPDATE_API = 'https://karaokeku-delta.vercel.app/api/update';
-const APP_VERSION_CODE = 7;
-const APP_VERSION_NAME = '0.1.6';
+const APP_VERSION_CODE = 8;
+const APP_VERSION_NAME = '0.1.7';
 let pendingUpdate = null;
 let searchState = {status:'idle', query:'', items:[], error:''};
 
@@ -36,6 +36,7 @@ let uiTimer = null;
 let playbackRate = 1;
 let playToken = 0;
 let playWatchdog = null;
+let desiredPlaying = false; // keadaan yang diminta pengguna; ikon mengikuti ini + keadaan pemutar sebenarnya
 const SPEEDS = [0.75,1,1.25,1.5];
 let toastTimer = null;
 
@@ -607,6 +608,8 @@ function hideStage(){
   renderQueue();
 }
 function stopPlayers(){
+  desiredPlaying = false;
+  if(document.getElementById('ctlPlayIcon')) setPlayIcon(false);
   playToken++;
   clearTimeout(playWatchdog); playWatchdog = null;
   hideLoading();
@@ -637,6 +640,8 @@ function playNow(item){
   fadeBacksound(false);
   clearScoreTimers();
   nowPlaying = item;
+  desiredPlaying = true;
+  setPlayIcon(true);
   showStage(item);
   renderQueue();
   if(item.type==='youtube') playYouTube(item);
@@ -666,11 +671,16 @@ function playYouTube(item){
       events:{
         onReady:e=>{ ytReady=true; applyVideoQuality(); startPlayback(); },
         onStateChange:e=>{
-          if(token!==playToken) return;
-          if(e.data===YT.PlayerState.PLAYING){ hideLoading(); setPlayIcon(true); recordPlay(item); startScoringOnce(); }
-          else if(e.data===YT.PlayerState.BUFFERING){ showLoading('Memuat lagu…'); }
-          else if(e.data===YT.PlayerState.PAUSED){ setPlayIcon(false); if(Native) Native.pauseScoring(); }
-          else if(e.data===YT.PlayerState.ENDED){ onSongEnded(); }
+          /* Pemutar dipakai ulang antar lagu: jangan ikat handler ke token lagu
+             pertama, atau ikon jeda/putar berhenti berganti di lagu berikutnya. */
+          if(!nowPlaying || nowPlaying.type!=='youtube') return;
+          const vid = ytPlayer && ytPlayer.getVideoData ? ytPlayer.getVideoData().video_id : null;
+          if(vid && nowPlaying.id && vid!==nowPlaying.id && e.data!==YT.PlayerState.PLAYING) return;
+          if(e.data===YT.PlayerState.PLAYING){ desiredPlaying=true; hideLoading(); setPlayIcon(true); recordPlay(nowPlaying); startScoringOnce(); }
+          else if(e.data===YT.PlayerState.BUFFERING){ if(desiredPlaying) showLoading('Memuat lagu…'); setPlayIcon(desiredPlaying); }
+          else if(e.data===YT.PlayerState.PAUSED){ desiredPlaying=false; setPlayIcon(false); if(Native) Native.pauseScoring(); }
+          else if(e.data===YT.PlayerState.ENDED){ desiredPlaying=false; setPlayIcon(false); onSongEnded(); }
+          else if(e.data===YT.PlayerState.CUED || e.data===YT.PlayerState.UNSTARTED){ setPlayIcon(desiredPlaying); }
         },
         onPlaybackQualityChange:()=>renderQualitySetting(),
         onError:()=>{
@@ -746,33 +756,62 @@ function playFile(item){
   fileEl = $('filePlayer');
   fileEl.volume = $('ctlVolume').value/100;
   fileEl.playbackRate = playbackRate;
-  fileEl.addEventListener('playing', ()=>{ hideLoading(); setPlayIcon(true); recordPlay(item); startScoringOnce(); });
+  fileEl.addEventListener('playing', ()=>{ if(fileEl!==$('filePlayer')) return; desiredPlaying=true; hideLoading(); setPlayIcon(true); recordPlay(item); startScoringOnce(); });
   fileEl.addEventListener('waiting', ()=>showLoading('Memuat lagu…'));
-  fileEl.addEventListener('pause', ()=>{ setPlayIcon(false); if(Native && !fileEl.ended) Native.pauseScoring(); });
+  fileEl.addEventListener('pause', ()=>{ if(fileEl!==$('filePlayer')) return; desiredPlaying=false; setPlayIcon(false); if(Native && !fileEl.ended) Native.pauseScoring(); });
   fileEl.addEventListener('ended', onSongEnded);
-  fileEl.play().catch(showTapToPlay);
+  fileEl.play().catch(()=>{ desiredPlaying=false; setPlayIcon(false); showTapToPlay(); });
 }
 function setPlayIcon(playing){
-  $('ctlPlayIcon').innerHTML = playing
+  const btn=$('ctlPlayPause'), icon=$('ctlPlayIcon'), label=$('ctlPlayLabel');
+  if(!btn || !icon || !label) return;
+  /* Lagu berjalan -> tombol menawarkan Jeda (ikon pause).
+     Lagu dijeda -> tombol menawarkan Putar (ikon play). */
+  icon.innerHTML = playing
     ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>'
     : '<path d="M8 5v14l11-7z"/>';
-  $('ctlPlayLabel').textContent = playing ? 'Jeda' : 'Putar';
+  label.textContent = playing ? 'Jeda' : 'Putar';
+  btn.setAttribute('aria-label', playing ? 'Jeda lagu' : 'Putar lagu');
+  btn.title = playing ? 'Jeda' : 'Putar';
+  btn.dataset.state = playing ? 'playing' : 'paused';
 }
-function isPlaying(){
-  if(nowPlaying && nowPlaying.type==='youtube' && ytPlayer && ytReady)
-    return ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
-  if(fileEl) return !fileEl.paused;
+function actualPlaying(){
+  if(nowPlaying && nowPlaying.type==='youtube' && ytPlayer && ytReady){
+    try{ return ytPlayer.getPlayerState() === YT.PlayerState.PLAYING; }catch(e){ return desiredPlaying; }
+  }
+  if(fileEl) return !fileEl.paused && !fileEl.ended;
   return false;
 }
-$('ctlPlayPause').onclick = ()=>{
-  if(!nowPlaying) return;
+function isPlaying(){ return actualPlaying() || desiredPlaying; }
+function syncPlayIcon(){
+  if(!nowPlaying){ desiredPlaying=false; setPlayIcon(false); return; }
   if(nowPlaying.type==='youtube' && ytPlayer && ytReady){
-    isPlaying() ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+    let st=null; try{ st=ytPlayer.getPlayerState(); }catch(e){}
+    if(st===1) desiredPlaying=true;       // PLAYING
+    else if(st===2 || st===0) desiredPlaying=false; // PAUSED / ENDED
+    // BUFFERING/CUED: pertahankan keinginan pengguna
   } else if(fileEl){
-    fileEl.paused ? fileEl.play() : fileEl.pause();
+    desiredPlaying = !fileEl.paused && !fileEl.ended;
   }
+  setPlayIcon(desiredPlaying);
+}
+function togglePlayPause(){
+  if(!nowPlaying) return;
+  const target = !desiredPlaying;
+  desiredPlaying = target;
+  setPlayIcon(target); // berubah seketika saat diketuk, tidak menunggu event pemutar
+  try{
+    if(nowPlaying.type==='youtube' && ytPlayer && ytReady){
+      target ? ytPlayer.playVideo() : ytPlayer.pauseVideo();
+    } else if(fileEl){
+      if(target){ const pr=fileEl.play(); if(pr && pr.catch) pr.catch(()=>{ desiredPlaying=false; setPlayIcon(false); showTapToPlay(); }); }
+      else fileEl.pause();
+    }
+  }catch(e){}
+  setTimeout(syncPlayIcon, 400);
   showUi();
-};
+}
+$('ctlPlayPause').onclick = togglePlayPause;
 $('ctlVolume').addEventListener('input', e=>{
   const v = +e.target.value;
   if(ytPlayer && ytReady) ytPlayer.setVolume(v);
@@ -1668,14 +1707,28 @@ applyDeviceMode();
 /* ---------- Cek update ---------- */
 function renderUpdateNotes(d){
   const box = $('updateNotes'); box.innerHTML='';
-  const groups = Array.isArray(d.notes) ? d.notes : [{title:'Yang berubah', items:[String(d.notes||'')]}];
+  /* Manifest: notes = teks biasa (kompatibel aplikasi lama),
+     notesGrouped = kelompok untuk versi baru. */
+  let groups = null;
+  if(Array.isArray(d.notesGrouped)) groups = d.notesGrouped;
+  else if(Array.isArray(d.notes) && d.notes.length && typeof d.notes[0]==='object') groups = d.notes;
+  else {
+    const text = Array.isArray(d.notes) ? d.notes.join('\n') : String(d.notes||'');
+    groups = []; let cur = null;
+    text.split('\n').forEach(line=>{
+      const t=line.trim(); if(!t) return;
+      if(/^(Baru|Diperbaiki|Tampilan|Yang berubah):?$/i.test(t)){ cur={title:t.replace(/:$/,''),items:[]}; groups.push(cur); }
+      else { if(!cur){cur={title:'Yang berubah',items:[]};groups.push(cur);} cur.items.push(t.replace(/^[\u2022\-]\s*/,'')); }
+    });
+  }
   groups.slice(0,3).forEach(g=>{
     const h=document.createElement('p'); h.className='update-group'; h.textContent=g.title||'Yang berubah'; box.appendChild(h);
     const ul=document.createElement('ul'); ul.className='update-list';
-    (g.items||[]).slice(0,4).forEach(t=>{ const li=document.createElement('li'); li.textContent=t; ul.appendChild(li); });
+    (g.items||[]).slice(0,4).forEach(t=>{ const li=document.createElement('li'); li.textContent=String(t); ul.appendChild(li); });
     box.appendChild(ul);
   });
 }
+let updateDownloaded = false;
 (function(){ const pill=$('updatePill'); if(pill) pill.onclick=()=>{ pill.hidden=true; $('updateOverlay').hidden=false; }; })();
 function checkUpdate(manual){
   const status = $('updateStatus');
@@ -1689,6 +1742,7 @@ function checkUpdate(manual){
         renderUpdateNotes(d);
         $('updateProgress').hidden = true;
         $('updateNow').disabled = false;
+        if(!updateDownloaded) $('updateNow').textContent = 'Unduh & Pasang';
         if(nowPlaying && !$('stage').hidden && !manual){
           const pill=$('updatePill'); if(pill) pill.hidden=false;
         } else {
@@ -1707,20 +1761,37 @@ $('updateLater').onclick = ()=>{ $('updateOverlay').hidden = true; };
 $('updateNow').onclick = ()=>{
   if(!pendingUpdate) return;
   if(!Native || !Native.downloadUpdate){ toast('Unduh update hanya bisa dari aplikasi KaraokeKu.'); return; }
+  if(updateDownloaded && Native.installDownloadedUpdate){
+    $('updateProgress').hidden = false;
+    $('updateProgress').textContent = 'Membuka pemasangan Android…';
+    Native.installDownloadedUpdate();
+    return;
+  }
   $('updateNow').disabled = true;
+  $('updateNow').textContent = 'Mengunduh…';
   $('updateProgress').hidden = false;
   $('updateProgress').textContent = 'Mengunduh… 0%';
   Native.downloadUpdate(pendingUpdate.apkUrl, pendingUpdate.sha256 || '');
 };
 window.onUpdateProgress = function(pct){
   $('updateProgress').hidden = false;
-  $('updateProgress').textContent = 'Mengunduh… ' + pct + '%';
+  $('updateProgress').textContent = 'Mengunduh… ' + Math.min(99, Math.max(0, pct|0)) + '%';
 };
-window.onUpdateReady = function(){
-  $('updateProgress').textContent = 'Unduhan selesai. Ketuk Pasang pada layar Android untuk memasang update.';
+window.onUpdateReady = function(needsPermission){
+  updateDownloaded = true;
+  $('updateProgress').hidden = false;
+  $('updateNow').disabled = false;
+  if(needsPermission){
+    $('updateNow').textContent = 'Izinkan & Pasang';
+    $('updateProgress').textContent = 'Unduhan selesai dan terverifikasi. Ketuk Izinkan & Pasang, aktifkan izin memasang aplikasi untuk KaraokeKu, lalu kembali ke sini.';
+  } else {
+    $('updateNow').textContent = 'Pasang';
+    $('updateProgress').textContent = 'Unduhan selesai dan terverifikasi. Ketuk Pasang pada layar Android untuk memasang update.';
+  }
 };
 window.onUpdateError = function(msg){
   $('updateNow').disabled = false;
+  $('updateNow').textContent = updateDownloaded ? 'Pasang' : 'Coba Lagi';
   $('updateProgress').hidden = false;
   $('updateProgress').textContent = msg || 'Unduh update gagal. Coba lagi.';
 };
