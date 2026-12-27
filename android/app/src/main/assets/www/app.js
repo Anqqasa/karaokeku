@@ -8,8 +8,8 @@ const CATEGORIES = ['Dangdut','Koplo','Pop Indonesia','Nostalgia','Duet','Religi
 const REMOTE_URL = 'https://karaokeku-delta.vercel.app/?remote=1';
 const SEARCH_API = 'https://karaokeku-delta.vercel.app/api/search?q=';
 const UPDATE_API = 'https://karaokeku-delta.vercel.app/api/update';
-const APP_VERSION_CODE = 4;
-const APP_VERSION_NAME = '0.1.3';
+const APP_VERSION_CODE = 5;
+const APP_VERSION_NAME = '0.1.4';
 let pendingUpdate = null;
 let searchState = {status:'idle', query:'', items:[], error:''};
 
@@ -17,6 +17,12 @@ let mode = localStorage.getItem('kk-mode') || 'youtube';
 let category = '';
 let queue = JSON.parse(localStorage.getItem('kk-queue') || '[]');
 let files = JSON.parse(localStorage.getItem('kk-files') || '[]');
+let playHistory = [];
+try{ playHistory = JSON.parse(localStorage.getItem('kk-history') || '[]'); if(!Array.isArray(playHistory)) playHistory=[]; }catch(e){ playHistory=[]; }
+let popularTab = localStorage.getItem('kk-popular-tab') || 'indonesia';
+if(!['indonesia','internasional','nasional'].includes(popularTab)) popularTab='indonesia';
+let showAllPopular = false;
+let countedPlayToken = -1;
 let nowPlaying = null;
 let pendingChoice = null;
 let ytPlayer = null, ytReady = false, ytApiReady = false;
@@ -76,24 +82,134 @@ setInterval(refreshStatus, 5000);
 /* ---------- Mode & kategori ---------- */
 function renderModes(){
   document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('on', b.dataset.mode===mode));
-  $('catList').innerHTML = CATEGORIES.map((c,i)=>
-    `<button class="cat ${category===c?'on':''}" data-cat="${esc(c)}" type="button"><i>${String(i+1).padStart(2,'0')}</i>${esc(c)}</button>`).join('');
-  document.querySelectorAll('.cat').forEach(b=>b.onclick=()=>{ hideKeyboard();
-    if(category===b.dataset.cat){
-      // Ketuk kategori aktif lagi = batalkan: kolom dikosongkan, hasil direset.
-      category = '';
-      if($('searchInput').value===b.dataset.cat) setInputValue($('searchInput'),'');
-      searchState = {status:'idle', query:'', items:[], error:''};
-      syncClearBtn(); renderModes(); renderContent(); hideKeyboard();
-      return;
-    }
-    category = b.dataset.cat;
-    setInputValue($('searchInput'),category);
-    syncClearBtn(); renderModes(); renderContent(); hideKeyboard();
-    if(mode==='youtube') doSearch();
-  });
+  /* Kolom kategori kiri dihapus: kategori menjadi chip di beranda. */
 }
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;save();renderModes();renderContent();});
+
+/* ---------- Katalog populer + riwayat lokal ---------- */
+const POPULAR_TABS=[['indonesia','Indonesia'],['internasional','Internasional'],['nasional','Nasional']];
+function catalogSongs(tab){ return (window.KK_CATALOG && window.KK_CATALOG[tab]) || []; }
+function fmtViews(v){
+  if(!v) return '';
+  if(v>=1e6) return (v/1e6).toFixed(1).replace('.',',').replace(',0','')+' jt x ditonton';
+  if(v>=1e3) return Math.round(v/1e3)+' rb x ditonton';
+  return v+' x ditonton';
+}
+function thumbUrl(id){ return id ? 'https://i.ytimg.com/vi/'+id+'/mqdefault.jpg' : 'panggung-1.jpg'; }
+function catalogItem(song){ return {type:'youtube', id:song.id, title:song.t+' — '+song.a, sub:song.a, thumb:thumbUrl(song.id)}; }
+function resolveCatalog(song, action){
+  hideKeyboard();
+  if(song.id){ const it=catalogItem(song); action==='queue' ? addQueue(it) : playNow(it); return; }
+  toast('Mencari versi karaoke "'+song.t+'"…');
+  searchSongs(song.k).then(d=>{
+    const it=(d.items||[])[0];
+    if(!it){ toast('Versi karaoke "'+song.t+'" belum ketemu. Coba cari manual ya.'); return; }
+    const item={type:'youtube',id:it.id,title:song.t+' — '+song.a,sub:song.a,thumb:it.thumbnail||thumbUrl(it.id)};
+    action==='queue' ? addQueue(item) : playNow(item);
+  }).catch(()=>toast('Pencarian gagal. Periksa koneksi lalu coba lagi.'));
+}
+function recordPlay(item){
+  if(!item || countedPlayToken===playToken) return;
+  countedPlayToken=playToken;
+  const key=item.type+':'+(item.id||item.path||item.title);
+  const found=playHistory.find(h=>h.key===key);
+  if(found){ found.count=(found.count||0)+1; found.last=Date.now(); found.title=item.title; found.sub=item.sub||found.sub; if(item.thumb)found.thumb=item.thumb; }
+  else playHistory.push({key:key,type:item.type,id:item.id||null,path:item.path||null,mime:item.mime||'',title:item.title,sub:item.sub||'',thumb:item.thumb||(item.id?thumbUrl(item.id):''),count:1,last:Date.now()});
+  playHistory=playHistory.slice(-200);
+  try{ localStorage.setItem('kk-history',JSON.stringify(playHistory)); }catch(e){}
+}
+function mostPlayed(){ return playHistory.slice().sort((a,b)=>(b.count-a.count)||(b.last-a.last)); }
+function historyItem(h){ return h.type==='youtube'
+  ? {type:'youtube',id:h.id,title:h.title,sub:h.sub,thumb:h.thumb}
+  : {type:'file',title:h.title,sub:'File Saya',path:h.path,mime:h.mime||''}; }
+function songCard(song, idx){
+  return `<article class="song-card" data-cat-card="${idx}" tabindex="0" role="button" aria-label="Putar ${esc(song.t)}">
+    <div class="song-thumb"><img src="${esc(thumbUrl(song.id))}" alt="" loading="lazy">
+    <span class="song-play"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></div>
+    <b class="song-title">${esc(song.t)}</b>
+    <small class="song-artist">${esc(song.a)}${song.v?' · '+fmtViews(song.v):''}</small>
+    <button class="add-btn song-add" data-cat-queue="${idx}" type="button">+ Antrean</button>
+  </article>`;
+}
+function quickRow(song, idx){
+  return `<div class="quick-row" data-cat-card="${idx}" tabindex="0" role="button" aria-label="Putar ${esc(song.t)}">
+    <img src="${esc(thumbUrl(song.id))}" alt="" loading="lazy">
+    <div class="quick-main"><b>${esc(song.t)}</b><small>${esc(song.a)}${song.v?' · '+fmtViews(song.v):''}</small></div>
+    <button class="add-btn" data-cat-queue="${idx}" type="button">+ Antrean</button>
+  </div>`;
+}
+function homeSections(){
+  const songs=catalogSongs(popularTab);
+  const tabLabel=(POPULAR_TABS.find(t=>t[0]===popularTab)||[])[1]||'Indonesia';
+  const chips=POPULAR_TABS.map(([k,label])=>`<button class="chip ${popularTab===k?'on':''}" data-pop-tab="${k}" type="button">${label}</button>`).join('')
+    + CATEGORIES.map(c=>`<button class="chip ${category===c?'on':''}" data-chip-cat="${esc(c)}" type="button">${esc(c)}</button>`).join('');
+  const shelfSongs=showAllPopular?songs:songs.slice(0,18);
+  const quick=songs.slice(18,30);
+  const played=mostPlayed().slice(0,12);
+  const playedHtml=played.length
+    ? `<div class="shelf">${played.map((h,i)=>`
+      <article class="song-card" data-hist-card="${i}" tabindex="0" role="button" aria-label="Putar ${esc(h.title)}">
+        <div class="song-thumb"><img src="${esc(h.thumb||'panggung-1.jpg')}" alt="" loading="lazy">
+        <span class="song-play"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></div>
+        <b class="song-title">${esc(h.title)}</b>
+        <small class="song-artist">${h.type==='youtube'?'YouTube':'File Saya'} · diputar ${h.count}x di KaraokeKu</small>
+        <button class="add-btn song-add" data-hist-queue="${i}" type="button">+ Antrean</button>
+      </article>`).join('')}</div>`
+    : `<div class="empty-box home-empty"><b>Belum ada lagu yang diputar</b>Lagu yang kamu putar akan muncul di sini, terurut yang paling sering diputar.</div>`;
+  return `
+  <div class="chip-row" role="tablist" aria-label="Pilihan favorit dan kategori">${chips}</div>
+  <section class="home-section">
+    <div class="shelf-head"><h2>Populer di ${esc(tabLabel)}</h2>
+      <button class="see-all" id="seeAllPopular" type="button">${showAllPopular?'Tutup':'Lihat Semua'}</button></div>
+    <div class="${showAllPopular?'song-grid':'shelf'}" id="popularShelf">${shelfSongs.map((song,i)=>songCard(song,i)).join('')}</div>
+  </section>
+  <section class="home-section">
+    <div class="shelf-head"><h2>Pilihan Cepat</h2></div>
+    <div class="quick-grid">${quick.map((song,i)=>quickRow(song,18+i)).join('')}</div>
+  </section>
+  <section class="home-section">
+    <div class="shelf-head"><h2>Paling Sering Diputar</h2></div>
+    ${playedHtml}
+  </section>`;
+}
+function bindHomeSections(){
+  const songs=catalogSongs(popularTab);
+  document.querySelectorAll('[data-pop-tab]').forEach(b=>b.onclick=()=>{
+    popularTab=b.dataset.popTab; showAllPopular=false;
+    try{localStorage.setItem('kk-popular-tab',popularTab);}catch(e){}
+    renderContent();
+    const shelf=$('popularShelf'); if(shelf){shelf.classList.remove('shelf-in');void shelf.offsetWidth;shelf.classList.add('shelf-in');}
+  });
+  document.querySelectorAll('[data-chip-cat]').forEach(b=>b.onclick=()=>{
+    hideKeyboard();
+    if(category===b.dataset.chipCat){
+      category=''; if($('searchInput').value===b.dataset.chipCat) setInputValue($('searchInput'),'');
+      searchState={status:'idle',query:'',items:[],error:''};
+      syncClearBtn(); renderContent(); hideKeyboard(); return;
+    }
+    category=b.dataset.chipCat;
+    setInputValue($('searchInput'),category);
+    syncClearBtn(); renderContent(); hideKeyboard();
+    if(mode==='youtube') doSearch();
+  });
+  const seeAll=$('seeAllPopular');
+  if(seeAll) seeAll.onclick=()=>{ showAllPopular=!showAllPopular; renderContent(); };
+  document.querySelectorAll('[data-cat-card]').forEach(el=>{
+    el.onclick=()=>resolveCatalog(songs[+el.dataset.catCard],'play');
+    el.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();resolveCatalog(songs[+el.dataset.catCard],'play');} };
+  });
+  document.querySelectorAll('[data-cat-queue]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation(); resolveCatalog(songs[+b.dataset.catQueue],'queue');
+  });
+  const played=mostPlayed().slice(0,12);
+  document.querySelectorAll('[data-hist-card]').forEach(el=>{
+    el.onclick=()=>{hideKeyboard();playNow(historyItem(played[+el.dataset.histCard]));};
+    el.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();playNow(historyItem(played[+el.dataset.histCard]));} };
+  });
+  document.querySelectorAll('[data-hist-queue]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation(); addQueue(historyItem(played[+b.dataset.histQueue]));
+  });
+}
 
 function renderContent(){
   if(mode==='youtube'){
@@ -118,10 +234,10 @@ function renderContent(){
     } else if(searchState.status==='done'){
       body = `<div class="empty-box"><b>Tidak ketemu</b>Tidak ada video karaoke untuk “${esc(searchState.query)}”. Coba judul atau penyanyi lain.</div>`;
     } else {
-      body = `<div class="empty-box"><b>Belum ada lagu</b>Cari lagu dulu untuk mulai. Hasilnya tampil di sini, ketuk lagu pilihanmu untuk diputar atau masuk antrean.</div>`;
+      body = homeSections();
     }
-    const heroCompact = searchState.status==='done' || searchState.status==='loading';
-    $('content').innerHTML = (heroCompact ? `
+    const heroCompact = searchState.status!=='idle';
+    $('content').innerHTML = (searchState.status==='idle' ? '' : heroCompact ? `
       <div class="hero hero-compact">
         <div>
           <p class="label">Mode YouTube</p>
@@ -138,7 +254,8 @@ function renderContent(){
       </div>`) + `
       ${body}
       <p class="fineprint">Lagu diputar lewat pemutar resmi YouTube dengan tombol KaraokeKu. Iklan mengikuti YouTube kecuali memakai YouTube Premium.</p>`;
-    const ytItem = it => ({type:'youtube', id:it.id, title:it.title, sub:it.channel||'YouTube'});
+    if(searchState.status==='idle') bindHomeSections();
+    const ytItem = it => ({type:'youtube', id:it.id, title:it.title, sub:it.channel||'YouTube', thumb:it.thumbnail||thumbUrl(it.id)});
     document.querySelectorAll('[data-play-result]').forEach(b=>b.onclick=e=>{e.stopPropagation();hideKeyboard();playNow(ytItem(searchState.items[+b.dataset.playResult]));});
     document.querySelectorAll('[data-queue-result]').forEach(b=>b.onclick=e=>{e.stopPropagation();hideKeyboard();addQueue(ytItem(searchState.items[+b.dataset.queueResult]));});
     document.querySelectorAll('[data-result]').forEach(r=>r.onclick=()=>{ hideKeyboard();
@@ -370,6 +487,8 @@ function updateMarquee(){
 }
 
 /* ---------- Panggung layar penuh ---------- */
+/* Tombol Kembali kecil di pojok atas, baris kontrol bawah tetap bersih */
+(function(){ const b=$('ctlBack'); if(b){ b.classList.add('ctl-back-top'); $('stageTop').prepend(b); } })();
 window.onYouTubeIframeAPIReady = function(){ ytApiReady = true; };
 function showStage(item){
   $('stage').hidden = false;
@@ -445,7 +564,7 @@ function playYouTube(item){
         onReady:e=>{ ytReady=true; startPlayback(); },
         onStateChange:e=>{
           if(token!==playToken) return;
-          if(e.data===YT.PlayerState.PLAYING){ hideLoading(); setPlayIcon(true); startScoringOnce(); }
+          if(e.data===YT.PlayerState.PLAYING){ hideLoading(); setPlayIcon(true); recordPlay(item); startScoringOnce(); }
           else if(e.data===YT.PlayerState.BUFFERING){ showLoading('Memuat lagu…'); }
           else if(e.data===YT.PlayerState.PAUSED){ setPlayIcon(false); if(Native) Native.pauseScoring(); }
           else if(e.data===YT.PlayerState.ENDED){ onSongEnded(); }
@@ -523,7 +642,7 @@ function playFile(item){
   fileEl = $('filePlayer');
   fileEl.volume = $('ctlVolume').value/100;
   fileEl.playbackRate = playbackRate;
-  fileEl.addEventListener('playing', ()=>{ hideLoading(); setPlayIcon(true); startScoringOnce(); });
+  fileEl.addEventListener('playing', ()=>{ hideLoading(); setPlayIcon(true); recordPlay(item); startScoringOnce(); });
   fileEl.addEventListener('waiting', ()=>showLoading('Memuat lagu…'));
   fileEl.addEventListener('pause', ()=>{ setPlayIcon(false); if(Native && !fileEl.ended) Native.pauseScoring(); });
   fileEl.addEventListener('ended', onSongEnded);
@@ -563,9 +682,13 @@ $('ctlBack').onclick = ()=>{
 $('ctlQueue').onclick = ()=>{ setPanel(!$('stage').classList.contains('panel-left'),'left'); };
 $('closeStageQueue').onclick = ()=>{ $('stageQueue').hidden = true; };
 $('stage').addEventListener('click', e=>{
-  if(e.target.closest('.stage-controls') || e.target.closest('.song-progress') || e.target.closest('.side-panel') || e.target.closest('.stage-queue') || e.target.closest('.score-overlay')) return;
-  $('stage').classList.contains('hide-ui') ? showUi() : hideUiSoon(600);
+  if(e.target.closest('.stage-controls') || e.target.closest('.song-progress') || e.target.closest('.side-panel') || e.target.closest('.stage-queue') || e.target.closest('.score-overlay') || e.target.closest('.side-tab')) return;
+  showUi();
 });
+/* Lapisan ketuk transparan di atas video: iframe YouTube menelan ketukan,
+   jadi saat kontrol tersembunyi lapisan ini menangkap ketukan pertama
+   untuk memunculkan kembali seluruh kontrol termasuk kecepatan. */
+$('tapLayer').addEventListener('pointerdown', e=>{ e.stopPropagation(); showUi(); });
 /* ---------- Penanda waktu lagu ---------- */
 function fmtTime(sec){
   if(!isFinite(sec) || sec<0) sec=0;
@@ -619,17 +742,27 @@ function seekToSecond(target){
 function seekBy(delta){ const t=songTimes(); seekToSecond(t.cur+delta); showUi(); }
 $('ctlBack10').onclick=()=>seekBy(-10);
 $('ctlFwd10').onclick=()=>seekBy(10);
-$('ctlSpeed').onclick=()=>{
-  const i=SPEEDS.indexOf(playbackRate);
-  playbackRate=SPEEDS[(i+1)%SPEEDS.length];
+let speedMenuOpen=false;
+function setSpeedMenu(open){
+  speedMenuOpen=!!open;
+  $('speedMenu').hidden=!speedMenuOpen;
+  document.querySelectorAll('#speedMenu [data-speed]').forEach(b=>
+    b.classList.toggle('on', parseFloat(b.dataset.speed)===playbackRate));
+  if(speedMenuOpen) showUi();
+}
+function applySpeed(rate){
+  playbackRate=rate;
   $('ctlSpeedLabel').textContent=String(playbackRate).replace('.',',')+'x';
   try{
     if(nowPlaying && nowPlaying.type==='youtube' && ytPlayer && ytReady) ytPlayer.setPlaybackRate(playbackRate);
     if(fileEl) fileEl.playbackRate=playbackRate;
   }catch(err){}
   toast('Kecepatan putar '+String(playbackRate).replace('.',',')+'x');
-  showUi();
-};
+}
+$('ctlSpeed').onclick=e=>{ e.stopPropagation(); setSpeedMenu(!speedMenuOpen); showUi(); };
+document.querySelectorAll('#speedMenu [data-speed]').forEach(b=>b.onclick=e=>{
+  e.stopPropagation(); applySpeed(parseFloat(b.dataset.speed)); setSpeedMenu(false); showUi();
+});
 /* Geser garis progres untuk lompat ke bagian lagu */
 let progressDragging=false;
 function progressSeekFromEvent(e){
@@ -693,11 +826,11 @@ function panelSearch(){
       </div>`).join('');
     document.querySelectorAll('[data-panel-play]').forEach(b=>b.onclick=()=>{ hideKeyboard();
       const it=panelItems[+b.dataset.panelPlay];
-      playNow({type:'youtube',id:it.id,title:it.title,sub:it.channel||'YouTube'});
+      playNow({type:'youtube',id:it.id,title:it.title,sub:it.channel||'YouTube',thumb:it.thumbnail||thumbUrl(it.id)});
     });
     document.querySelectorAll('[data-panel-queue]').forEach(b=>b.onclick=()=>{ hideKeyboard();
       const it=panelItems[+b.dataset.panelQueue];
-      addQueue({type:'youtube',id:it.id,title:it.title,sub:it.channel||'YouTube'});
+      addQueue({type:'youtube',id:it.id,title:it.title,sub:it.channel||'YouTube',thumb:it.thumbnail||thumbUrl(it.id)});
       b.textContent='Masuk antrean'; b.classList.add('added','bump');
       const qc=$('panelQueueCount'); if(qc){ qc.classList.remove('bump'); void qc.offsetWidth; qc.classList.add('bump'); }
       setTimeout(()=>{ b.textContent='+ Antrean'; b.classList.remove('added','bump'); },1600);
@@ -776,7 +909,10 @@ syncPanelClearBtn();
 function showUi(){
   $('stage').classList.remove('hide-ui');
   clearTimeout(uiTimer);
-  uiTimer = setTimeout(()=>$('stage').classList.add('hide-ui'), 4000);
+  uiTimer = setTimeout(()=>{
+    if(speedMenuOpen || $('stage').classList.contains('panel-open')){ showUi(); return; }
+    $('stage').classList.add('hide-ui');
+  }, 4000);
 }
 function hideUiSoon(ms){ clearTimeout(uiTimer); uiTimer=setTimeout(()=>$('stage').classList.add('hide-ui'), ms); }
 
@@ -944,66 +1080,119 @@ function applause(score){
 
 
 /* ---------- Backsound beranda: piano akustik hangat ----------
-   Komposisi asli KaraokeKu, sintesis WebAudio lokal (bebas hak cipta
-   pihak ketiga): progresi akor hangat, arpeggio piano lembut, gema
-   ringan, volume kecil. Hanya di beranda setelah interaksi pertama;
-   fade out saat lagu diputar agar mikrofon penilaian bersih. */
+   Aransemen piano sintesis lokal KaraokeKu bernuansa 10 lagu Indonesia
+   keluarga (Kemesraan, Sepasang Mata Bola, Andaikan Kau Datang, Pergi
+   Untuk Kembali, Madu dan Racun, Kopi Dangdut, Bento, Cinta Kita,
+   Surat Cinta, Kasih Putih) yang berputar bergantian. Bukan rekaman
+   atau lirik lagu aslinya. Melodi ekspresif di atas akor hangat,
+   dinamika lembut, gema ruangan ringan, volume kecil. Hanya di
+   beranda setelah interaksi pertama; fade out saat lagu diputar. */
 let backsoundOn = localStorage.getItem('kk-backsound') !== 'off';
+let backsoundChoice = localStorage.getItem('kk-backsound-song') || 'auto';
 let backsoundCtx=null, backsoundGain=null, backsoundTimer=null, backsoundStep=0, backsoundNextTime=0, backsoundWanted=false;
-const BS_CHORDS=[
-  [261.63,329.63,392.00,493.88], // Cmaj7
-  [220.00,261.63,329.63,392.00], // Am7
-  [174.61,220.00,261.63,329.63], // Fmaj7
-  [196.00,246.94,293.66,392.00], // G
-  [164.81,196.00,246.94,293.66], // Em7
-  [220.00,261.63,329.63,440.00], // Am
-  [146.83,174.61,220.00,261.63], // Dm7
-  [196.00,246.94,293.66,349.23]  // G7
+let backsoundSongIdx=0;
+/* root: nada dasar MIDI. chords: akar akor per birama (semitone dari root,
+   4 birama). melody: 32 langkah nada kedelapan, derajat tangga nada mayor
+   (1-8, 0=diam, 9=oktaf+2). Motif tiap lagu berbeda nuansanya. */
+const BS_SONGS=[
+ {title:'Kemesraan',root:60,beat:0.58,chords:[0,9,5,7],melody:[5,0,3,5, 6,5,3,0, 5,0,3,2, 3,0,0,0, 5,0,3,5, 8,6,5,3, 2,3,5,3, 1,0,0,0]},
+ {title:'Sepasang Mata Bola',root:62,beat:0.54,chords:[0,5,0,7],melody:[3,5,8,0, 6,5,3,5, 3,0,2,3, 5,0,0,0, 3,5,8,0, 9,8,6,5, 3,2,3,5, 3,0,0,0]},
+ {title:'Andaikan Kau Datang',root:57,beat:0.62,chords:[0,9,2,7],melody:[1,3,5,0, 6,0,5,3, 2,3,5,6, 5,0,0,0, 1,3,5,8, 6,0,5,3, 2,0,3,2, 1,0,0,0]},
+ {title:'Pergi Untuk Kembali',root:59,beat:0.56,chords:[0,4,5,7],melody:[5,6,8,6, 5,0,3,5, 6,0,5,3, 2,0,0,0, 5,6,8,9, 8,6,5,6, 3,5,3,2, 1,0,0,0]},
+ {title:'Madu dan Racun',root:60,beat:0.5,chords:[0,7,9,7],melody:[3,3,5,3, 6,0,5,3, 5,5,6,5, 3,0,0,0, 3,3,5,8, 6,0,5,6, 5,3,2,3, 1,0,0,0]},
+ {title:'Kopi Dangdut',root:62,beat:0.48,chords:[0,5,7,0],melody:[1,3,5,3, 6,5,3,0, 2,3,5,6, 5,3,0,0, 1,3,5,8, 6,5,6,8, 6,5,3,2, 1,0,0,0]},
+ {title:'Bento',root:57,beat:0.52,chords:[0,7,5,7],melody:[5,0,5,6, 5,3,0,3, 5,0,6,8, 6,0,0,0, 5,0,5,6, 8,6,5,3, 2,3,5,3, 1,0,0,0]},
+ {title:'Cinta Kita',root:60,beat:0.6,chords:[0,9,5,7],melody:[3,0,5,6, 8,0,6,5, 3,5,6,5, 3,0,0,0, 3,0,5,6, 9,8,6,5, 6,5,3,2, 1,0,0,0]},
+ {title:'Surat Cinta',root:65,beat:0.55,chords:[0,2,5,7],melody:[5,3,5,6, 5,0,3,2, 3,5,8,6, 5,0,0,0, 5,3,5,6, 8,9,8,6, 5,6,5,3, 1,0,0,0]},
+ {title:'Kasih Putih',root:62,beat:0.63,chords:[0,9,2,7],melody:[1,0,3,5, 6,0,5,3, 5,6,8,6, 5,0,0,0, 1,0,3,5, 8,6,5,3, 2,3,2,1, 1,0,0,0]}
 ];
-const BS_MELODY=[659.25,587.33,523.25,587.33,783.99,659.25,587.33,493.88];
+const BS_SCALE=[0,2,4,5,7,9,11,12,14];
+function bsFreq(midi){ return 440*Math.pow(2,(midi-69)/12); }
 function pianoNote(ctx,dest,freq,time,vel,dur){
   const g=ctx.createGain();
   g.gain.setValueAtTime(0.0001,time);
-  g.gain.exponentialRampToValueAtTime(vel,time+0.012);
-  g.gain.exponentialRampToValueAtTime(vel*0.35,time+0.35);
+  g.gain.exponentialRampToValueAtTime(vel,time+0.01);
+  g.gain.exponentialRampToValueAtTime(vel*0.42,time+0.28);
+  g.gain.exponentialRampToValueAtTime(vel*0.14,time+Math.min(dur,1.4));
   g.gain.exponentialRampToValueAtTime(0.0001,time+dur);
-  const filter=ctx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=2200;
+  const filter=ctx.createBiquadFilter(); filter.type='lowpass';
+  filter.frequency.setValueAtTime(3200,time);
+  filter.frequency.exponentialRampToValueAtTime(1400,time+dur);
   g.connect(filter); filter.connect(dest);
-  [[1,1],[2,0.42],[3,0.16],[4,0.06]].forEach(([mult,amp])=>{
+  /* Harmonik piano: fundamental kuat, overtone menurun, sedikit
+     inharmonisitas agar tidak bunyi seperti nada dering. */
+  [[1,1],[2.001,0.38],[3.004,0.14],[4.01,0.05],[5.02,0.02]].forEach(([mult,amp])=>{
     const osc=ctx.createOscillator(); osc.type='sine'; osc.frequency.value=freq*mult;
     const og=ctx.createGain(); og.gain.value=amp;
     osc.connect(og); og.connect(g); osc.start(time); osc.stop(time+dur+0.05);
   });
+  /* Bunyi palu lembut di awal nada */
+  const nb=ctx.createBuffer(1,ctx.sampleRate*0.03,ctx.sampleRate);
+  const data=nb.getChannelData(0);
+  for(let i=0;i<data.length;i++) data[i]=(Math.random()*2-1)*(1-i/data.length);
+  const ns=ctx.createBufferSource(); ns.buffer=nb;
+  const nf=ctx.createBiquadFilter(); nf.type='bandpass'; nf.frequency.value=Math.min(4000,freq*4); nf.Q.value=0.8;
+  const ng=ctx.createGain(); ng.gain.value=vel*0.16;
+  ns.connect(nf); nf.connect(ng); ng.connect(dest); ns.start(time);
 }
 function ensureBacksound(){
   if(backsoundCtx) return true;
   try{
     backsoundCtx=new (window.AudioContext||window.webkitAudioContext)();
     backsoundGain=backsoundCtx.createGain(); backsoundGain.gain.value=0;
-    const dry=backsoundCtx.createGain(); dry.gain.value=0.82;
-    const delay=backsoundCtx.createDelay(1); delay.delayTime.value=0.28;
-    const fb=backsoundCtx.createGain(); fb.gain.value=0.32;
-    const wet=backsoundCtx.createGain(); wet.gain.value=0.22;
-    backsoundGain.connect(dry); dry.connect(backsoundCtx.destination);
-    backsoundGain.connect(delay); delay.connect(fb); fb.connect(delay);
-    delay.connect(wet); wet.connect(backsoundCtx.destination);
+    const comp=backsoundCtx.createDynamicsCompressor();
+    comp.threshold.value=-24; comp.ratio.value=4; comp.attack.value=0.01; comp.release.value=0.3;
+    comp.connect(backsoundCtx.destination);
+    const dry=backsoundCtx.createGain(); dry.gain.value=0.85;
+    backsoundGain.connect(dry); dry.connect(comp);
+    /* Gema ruangan ringan dari impuls buatan lokal */
+    const len=Math.floor(backsoundCtx.sampleRate*1.8);
+    const ir=backsoundCtx.createBuffer(2,len,backsoundCtx.sampleRate);
+    for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch);
+      for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6)*0.5; }
+    const conv=backsoundCtx.createConvolver(); conv.buffer=ir;
+    const wet=backsoundCtx.createGain(); wet.gain.value=0.34;
+    backsoundGain.connect(conv); conv.connect(wet); wet.connect(comp);
     return true;
   }catch(e){ return false; }
 }
+function bsCurrentSong(){
+  if(backsoundChoice!=='auto'){
+    const i=BS_SONGS.findIndex(s=>s.title===backsoundChoice);
+    if(i>=0) return BS_SONGS[i];
+  }
+  return BS_SONGS[backsoundSongIdx%BS_SONGS.length];
+}
 function scheduleBacksound(){
   if(!backsoundCtx) return;
-  const beat=0.62;
-  while(backsoundNextTime < backsoundCtx.currentTime + 1.6){
-    const bar=Math.floor(backsoundStep/8), pos=backsoundStep%8;
-    const chord=BS_CHORDS[bar%BS_CHORDS.length];
+  while(backsoundNextTime < backsoundCtx.currentTime + 1.8){
+    const song=bsCurrentSong();
+    const beat=song.beat/2; /* langkah nada kedelapan */
+    const step=backsoundStep%32, bar=Math.floor(step/8), pos=step%8;
     const t=backsoundNextTime;
-    if(pos===0) pianoNote(backsoundCtx,backsoundGain,chord[0]/2,t,0.20,2.6);
-    const order=[0,1,2,3,2,1,2,3];
-    const idx=order[(pos+bar)%8];
-    pianoNote(backsoundCtx,backsoundGain,chord[idx],t,0.11,1.9);
-    if(pos===4 && bar%2===1)
-      pianoNote(backsoundCtx,backsoundGain,BS_MELODY[bar%BS_MELODY.length],t+beat/2,0.07,1.6);
+    const chordRoot=song.root+song.chords[bar];
+    const human=1+Math.sin(backsoundStep*12.9898)*0.08; /* dinamika halus */
+    if(pos===0){
+      pianoNote(backsoundCtx,backsoundGain,bsFreq(chordRoot-12),t,0.17*human,3.0);
+      pianoNote(backsoundCtx,backsoundGain,bsFreq(chordRoot+7),t+0.02,0.06,2.4);
+    }
+    if(pos===4) pianoNote(backsoundCtx,backsoundGain,bsFreq(chordRoot-5),t,0.10*human,2.2);
+    /* Akor pengiring arpeggio hangat, tidak monoton */
+    const arp=[4,7,11,14,11,7,4,7];
+    if(pos%2===0) pianoNote(backsoundCtx,backsoundGain,bsFreq(chordRoot+arp[(pos+bar)%8]),t,0.055*human,2.0);
+    /* Melodi ekspresif dengan jeda frasa */
+    const deg=song.melody[step];
+    if(deg>0){
+      const accent=(pos===0||pos===4)?1.12:0.92;
+      pianoNote(backsoundCtx,backsoundGain,bsFreq(song.root+12+BS_SCALE[deg-1]),t,0.13*human*accent,2.4);
+      if(step%16===0) pianoNote(backsoundCtx,backsoundGain,bsFreq(song.root+BS_SCALE[deg-1]),t+0.015,0.045,2.2);
+    }
     backsoundStep++; backsoundNextTime+=beat;
+    /* Selesai satu putaran motif: ganti lagu bergantian dengan transisi halus */
+    if(backsoundStep%32===0 && backsoundChoice==='auto'){
+      backsoundSongIdx=(backsoundSongIdx+1)%BS_SONGS.length;
+      renderBacksoundNow();
+    }
   }
 }
 function fadeBacksound(on){
@@ -1025,12 +1214,36 @@ function fadeBacksound(on){
   }
   const now=backsoundCtx.currentTime;
   backsoundGain.gain.cancelScheduledValues(now);
-  backsoundGain.gain.setTargetAtTime(0.16,now,0.8);
+  backsoundGain.gain.setTargetAtTime(0.15,now,0.8);
+  renderBacksoundNow();
+}
+function renderBacksoundNow(){
+  const el=$('backsoundNow'); if(!el) return;
+  el.textContent=backsoundOn
+    ? 'Sedang dimainkan: aransemen piano bernuansa "'+bsCurrentSong().title+'"'+(backsoundChoice==='auto'?' (bergantian)':'')
+    : 'Backsound mati.';
 }
 function renderBacksoundBtn(){
   $('backsoundLabel').textContent=backsoundOn?'Backsound nyala':'Backsound mati';
   $('backsoundBtn').setAttribute('aria-pressed',backsoundOn?'true':'false');
   $('backsoundToggle').textContent=backsoundOn?'Matikan backsound':'Hidupkan backsound';
+  const list=$('backsoundList');
+  if(list){
+    const opts=[['auto','Bergantian semua']].concat(BS_SONGS.map(s=>[s.title,s.title]));
+    list.innerHTML=opts.map(([v,label])=>
+      `<button class="backsound-opt ${backsoundChoice===v?'on':''}" data-backsound-song="${esc(v)}" type="button">${esc(label)}</button>`).join('');
+    list.querySelectorAll('[data-backsound-song]').forEach(b=>b.onclick=()=>{
+      backsoundChoice=b.dataset.backsoundSong;
+      try{localStorage.setItem('kk-backsound-song',backsoundChoice);}catch(e){}
+      if(!backsoundOn){ backsoundOn=true; localStorage.setItem('kk-backsound','on'); }
+      backsoundStep=0;
+      if(backsoundCtx) backsoundNextTime=Math.max(backsoundNextTime,backsoundCtx.currentTime+0.1);
+      renderBacksoundBtn();
+      fadeBacksound($('stage').hidden);
+      toast(backsoundChoice==='auto'?'Backsound bergantian semua lagu.':'Backsound: '+backsoundChoice);
+    });
+  }
+  renderBacksoundNow();
 }
 function toggleBacksound(){
   backsoundOn=!backsoundOn;

@@ -7,9 +7,17 @@ Dua mode saja (Mode TikTok dihapus atas keputusan Panji, 27 Desember 2026):
 - **YouTube** resmi untuk katalog besar, diputar layar penuh lewat pemutar resmi dengan tombol KaraokeKu sendiri.
 - **File Saya**: file karaoke milik pengguna/sumber berlisensi, pasti tanpa iklan.
 
+## Download
+
+| Platform | Download | Keterangan |
+|---|---|---|
+| **Android** (HP/tablet) | [**⬇ Download Android**](https://karaokeku-delta.vercel.app/api/apk) | APK KaraokeKu terbaru. Setelah terpasang, update berikutnya dicek otomatis di dalam aplikasi. |
+| **TV** (Android TV/Google TV) | [**⬇ Download TV**](https://karaokeku-delta.vercel.app/api/apk) | APK yang sama dengan Android — satu APK mendukung HP, tablet, dan TV. Di TV gunakan mode **DTV** di Pengaturan agar fokus remote sangat jelas. TV non-Android tidak bisa memasang APK langsung. |
+| **Windows** | **Download Windows — Coming Soon** | Versi Windows belum tersedia. Untuk sekarang KaraokeKu berjalan di Android dan Android TV/Google TV. |
+
 ## APK Android (bentuk utama)
 
-Source di `android/` (package `com.anqqasa.karaokeku`, versi 0.1.3, minSdk 26, tanpa Google Play Services/Firebase). Cara pasang: unduh `KaraokeKu.apk`, buka di tablet/HP, izinkan pemasangan dari sumber ini bila diminta, lalu pasang. APK basic ditandatangani kunci debug KaraokeKu.
+Source di `android/` (package `com.anqqasa.karaokeku`, versi 0.1.4, minSdk 26, tanpa Google Play Services/Firebase). Cara pasang: unduh `KaraokeKu.apk`, buka di tablet/HP, izinkan pemasangan dari sumber ini bila diminta, lalu pasang. APK basic ditandatangani kunci debug KaraokeKu.
 
 Yang berjalan di APK:
 
@@ -20,7 +28,9 @@ Yang berjalan di APK:
 - Antrean campur YouTube + File Saya bertanda sumber, Lewati/Putar Berikutnya, kategori mengisi kata pencarian.
 - Strip tulisan berjalan sangat tipis di tepi bawah video: lagu selanjutnya dari antrean asli, semi-transparan, bukan oranye, tidak menutupi lirik/tombol/nilai.
 - Penilaian otomatis per lagu mengikuti antrean: lagu diputar langsung dinilai (kalibrasi otomatis + peredam gema/bising native), lagu selesai nilai besar tampil di tengah layar di atas video dengan tepuk tangan sintesis lokal sesuai nilai, lalu lagu berikutnya otomatis diputar dan dinilai lagi. Suara diproses lokal, tidak diunggah.
-- Backsound beranda piano akustik hangat: komposisi asli KaraokeKu dengan sintesis WebAudio lokal di perangkat (bebas hak cipta pihak ketiga), volume kecil setelah interaksi pertama, fade out saat lagu karaoke diputar agar penilaian bersih, fade in saat kembali ke beranda; bisa dimatikan/dihidupkan di beranda dan Pengaturan, pilihan diingat.
+- Backsound beranda piano akustik hangat: aransemen piano sintesis lokal KaraokeKu bernuansa 10 lagu Indonesia keluarga (Kemesraan, Sepasang Mata Bola, Andaikan Kau Datang, Pergi Untuk Kembali, Madu dan Racun, Kopi Dangdut, Bento, Cinta Kita, Surat Cinta, Kasih Putih) yang berputar bergantian — bukan rekaman atau lirik lagu aslinya. Volume kecil setelah interaksi pertama, fade out saat lagu karaoke diputar agar penilaian bersih, fade in saat kembali ke beranda; lagu backsound tertentu bisa dipilih atau dimatikan di Pengaturan, pilihan diingat.
+- Beranda rak lagu: chip Indonesia/Internasional/Nasional + kategori, rak Populer kartu thumbnail resmi (Indonesia 90 lagu pop, Internasional 40, Nasional 36 lagu wajib/daerah; terverifikasi lewat endpoint pencarian KaraokeKu, lagu tanpa URL dicari lewat kata kunci tersembunyi), Pilihan Cepat dua kolom, dan Paling Sering Diputar dari riwayat lokal perangkat. Kolom kategori kiri dihapus agar beranda penuh; panel kanan Antrean + Penilaian tetap.
+- Kontrol panggung sederhana satu baris: Mundur 10, Putar/Jeda, Maju 10, Selanjutnya, tombol kecil kecepatan (menu 0,75x/1x/1,25x/1,5x). Mengetuk video memunculkan kembali kontrol.
 - Panel kanan kecil saat lagu diputar (tombol Cari Lagu, bisa dibuka-tutup): video menyusut ke sekitar 74% layar, panel 26% berisi cari lagu, hasil kartu kecil, dan antrean; lagu dan penilaian tetap jalan. Kontrol full screen berbentuk kapsul jelas tombol, ada garis progres + sisa waktu, Mundur/Maju 10 detik, dan kecepatan 0,75x-1,5x.
 - Pengaturan: daftar izin (mikrofon, file, notifikasi, layar tetap menyala, layar penuh, penyimpanan) dengan status nyata, dan QR Remote ke https://karaokeku-delta.vercel.app/?remote=1.
 

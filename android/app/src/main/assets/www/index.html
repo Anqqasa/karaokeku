@@ -55,10 +55,6 @@
   </div>
 
   <main class="layout">
-    <nav class="cats" aria-label="Kategori lagu">
-      <p class="label">Kategori</p>
-      <div id="catList"></div>
-    </nav>
     <section class="center" id="content"></section>
     <aside class="side">
       <section class="panel queue-panel">
@@ -91,6 +87,7 @@
 <!-- Pemutar layar penuh -->
 <div class="stage" id="stage" hidden tabindex="-1">
   <div class="stage-media" id="stageMedia"></div>
+  <div class="tap-layer" id="tapLayer" aria-hidden="true"></div>
   <div class="stage-top" id="stageTop">
     <div class="stage-title"><small id="stageSource">YouTube</small><b id="stageTitle">—</b></div>
     <div class="indicators stage-ind">
@@ -137,9 +134,17 @@
     <button class="ctl" id="ctlFwd10" type="button" aria-label="Maju 10 detik">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 5 5 4-5 4"/><path d="m6 5 5 4-5 4" transform="translate(0 3)"/><text x="12" y="22" text-anchor="middle" font-size="6.5" fill="currentColor" stroke="none" font-weight="700">10</text></svg><span>+10 dtk</span>
     </button>
-    <button class="ctl" id="ctlSpeed" type="button" aria-label="Kecepatan putar">
+    <div class="speed-wrap">
+    <button class="ctl ctl-speed" id="ctlSpeed" type="button" aria-label="Kecepatan putar" aria-haspopup="true">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4.5-4.5"/><circle cx="12" cy="14" r="1.4" fill="currentColor" stroke="none"/></svg><span id="ctlSpeedLabel">1x</span>
     </button>
+    <div class="speed-menu" id="speedMenu" hidden role="menu" aria-label="Pilih kecepatan putar">
+      <button type="button" data-speed="0.75">0,75x</button>
+      <button type="button" data-speed="1">1x</button>
+      <button type="button" data-speed="1.25">1,25x</button>
+      <button type="button" data-speed="1.5">1,5x</button>
+    </div>
+    </div>
     <button class="ctl" id="ctlSkip" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg><span>Lewati</span>
     </button>
@@ -252,12 +257,14 @@
     <div class="qr-section" id="backsoundSection">
       <p class="label">Backsound beranda</p>
       <h3>Piano akustik hangat</h3>
-      <p class="fineprint">Musik latar asli KaraokeKu, dibuat dengan sintesis lokal di perangkat. Bunyi kecil di beranda, berhenti saat lagu karaoke diputar agar penilaian bersih.</p>
+      <p class="fineprint">Aransemen piano sintesis lokal KaraokeKu bernuansa lagu Indonesia keluarga, berganti-ganti. Bukan rekaman atau lirik lagu aslinya. Bunyi kecil di beranda, berhenti saat lagu karaoke diputar agar penilaian bersih.</p>
+      <p class="fineprint" id="backsoundNow"></p>
+      <div class="backsound-list" id="backsoundList"></div>
       <button class="cream-btn" id="backsoundToggle" type="button" style="margin-top:10px">Matikan backsound</button>
     </div>
     <div class="qr-section" id="updateSection">
       <p class="label">Pembaruan aplikasi</p>
-      <h3 id="updateVersionLabel">KaraokeKu 0.1.2</h3>
+      <h3 id="updateVersionLabel">KaraokeKu 0.1.4</h3>
       <p class="fineprint" id="updateStatus">Update dicek otomatis setiap aplikasi dibuka.</p>
       <button class="cream-btn" id="checkUpdateBtn" type="button" style="margin-top:10px">Cek Update</button>
     </div>
@@ -293,6 +300,7 @@
 </div>
 <div class="toast" id="toast" hidden></div>
 <script src="qrcode.js"></script>
+<script src="katalog.js"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script src="app.js"></script>
 <div class="voice-status" id="voiceStatus" hidden role="status" aria-live="polite">

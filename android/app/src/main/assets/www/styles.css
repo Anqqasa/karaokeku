@@ -316,13 +316,13 @@ body.mode-dtv .side-tab:focus-visible,body.remote-nav .side-tab:focus-visible{tr
 .side-tab-left{left:0;right:auto;border:2px solid #FFF7EA;border-left:0;border-radius:0 16px 16px 0;
   box-shadow:6px 6px 22px rgba(0,0,0,.55);transition:left .45s cubic-bezier(.22,.9,.28,1),background .15s}
 .stage.panel-left .side-tab-left{left:26%}
-.queue-panel{left:0;right:auto;border-left:0;border-right:1px solid var(--line);transform:translateX(-105%)}
+.stage .queue-panel{left:0;right:auto;border-left:0;border-right:1px solid var(--line);transform:translateX(-105%)}
 .stage.panel-left .queue-panel{transform:translateX(0);visibility:visible}
 .stage.panel-left .stage-media{width:74%;margin-left:26%}
 .stage.panel-left .stage-top,.stage.panel-left .stage-controls,.stage.panel-left .song-progress,.stage.panel-left .next-marquee{left:26%}
 .stage.panel-left .score-overlay{left:26%}
 .stage.panel-left .loading-overlay{left:26%}
-.queue-panel .queue-list{max-height:none;overflow:visible}
+.stage .queue-panel .queue-list{max-height:none;overflow:visible}
 @media (max-width:900px){
   .stage.panel-left .side-tab-left{left:40%}
   .stage.panel-left .stage-media{width:60%;margin-left:40%}
@@ -364,3 +364,90 @@ body.mode-dtv .mic-search:focus-visible,body.remote-nav .mic-search:focus-visibl
 .searchbox:has(.clear-search:not([hidden])) .mic-search,.panel-search-wrap:has(.clear-search:not([hidden])) .mic-search{right:46px}
 .panel-search-wrap .mic-search{right:9px}
 .panel-search-wrap:has(.clear-search:not([hidden])) .mic-search{right:47px}
+
+/* ---------- Beranda gaya rak lagu (identitas KaraokeKu) ---------- */
+.layout{grid-template-columns:minmax(0,1fr) 310px}
+.searchbox{border-radius:999px}
+.searchbox input{padding-top:14px;padding-bottom:14px}
+.chip-row{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chip-row::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:42px;padding:9px 18px;border-radius:999px;background:var(--green-2);color:#D8E2D4;border:1px solid #2A5546;font-weight:700;font-size:14px;cursor:pointer;transition:transform .1s,background .15s,color .15s}
+.chip.on{background:var(--cream);color:var(--ink);border-color:var(--cream)}
+.chip:active{transform:scale(.95)}
+.home-section{margin:0 0 26px}
+.shelf-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:12px}
+.shelf-head h2{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:27px;margin:0}
+.see-all{flex:none;background:none;border:0;color:var(--orange);font-weight:800;font-size:14px;cursor:pointer;padding:8px 4px}
+.shelf{display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 12px;scroll-snap-type:x proximity;scrollbar-width:thin;-webkit-overflow-scrolling:touch;scroll-behavior:smooth}
+.shelf-in{animation:shelfIn .45s cubic-bezier(.22,.9,.28,1) both}
+@keyframes shelfIn{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:translateX(0)}}
+.song-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px 16px;padding-bottom:8px}
+.song-card{flex:none;width:212px;cursor:pointer;scroll-snap-align:start;animation:fadeUp .4s cubic-bezier(.22,.9,.28,1) both}
+.song-grid .song-card{width:auto}
+.song-thumb{position:relative;border-radius:12px;overflow:hidden;background:var(--green-3)}
+.song-thumb img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.song-play{position:absolute;right:10px;bottom:10px;width:42px;height:42px;border-radius:50%;background:var(--orange);color:#FFF7EA;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.5);opacity:.94}
+.song-title{display:block;font-size:16px;line-height:1.35;margin:10px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-artist{display:block;color:var(--sage-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-add{margin-top:9px;min-height:40px}
+.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 26px}
+.quick-row{display:flex;align-items:center;gap:12px;padding:8px 6px;border-radius:12px;cursor:pointer;min-width:0}
+.quick-row img{width:84px;height:48px;object-fit:cover;border-radius:8px;flex:none;background:var(--green-3)}
+.quick-main{flex:1;min-width:0}
+.quick-main b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quick-main small{display:block;color:var(--sage-2);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quick-row .add-btn{flex:none;min-height:40px}
+.home-empty{margin-top:0}
+body.mode-dtv .chip{min-height:56px;font-size:16px;padding:12px 24px}
+body.mode-dtv .song-card{width:260px}
+body.mode-dtv .shelf-head h2{font-size:34px}
+@media(max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr) 250px}
+  .song-card{width:168px}
+  .quick-grid{grid-template-columns:1fr}
+  .shelf-head h2{font-size:22px}
+}
+@media(max-width:640px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .app{padding:0 12px}
+  .song-card{width:150px}
+  .song-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+}
+@media (prefers-reduced-motion:reduce){.shelf{scroll-behavior:auto}.shelf-in,.song-card{animation:none}}
+
+/* ---------- Kontrol panggung sederhana: satu baris bersih ---------- */
+#ctlSkip,#ctlSearchPanel,#ctlQueue,.ctl.vol{display:none!important}
+.stage-controls{gap:12px;padding-bottom:10px}
+.ctl-speed{min-width:64px;padding:12px 16px;font-size:15px}
+.speed-wrap{position:relative;flex:none}
+.speed-menu{position:absolute;right:0;bottom:calc(100% + 12px);display:flex;flex-direction:column;gap:6px;
+  background:rgba(10,34,28,.97);border:2px solid rgba(244,234,216,.85);border-radius:16px;padding:10px;
+  box-shadow:0 14px 36px rgba(0,0,0,.6);z-index:9;animation:fadeUp .25s ease both}
+.speed-menu button{min-width:118px;min-height:48px;border-radius:999px;background:rgba(244,234,216,.08);
+  color:var(--cream);border:1.5px solid rgba(244,234,216,.5);font-weight:800;font-size:15px;cursor:pointer}
+.speed-menu button.on{background:var(--orange);color:#FFF7EA;border-color:#FFD9BE}
+.speed-menu button:active{transform:scale(.94)}
+/* Lapisan ketuk: hanya menangkap ketukan saat kontrol tersembunyi */
+.tap-layer{position:absolute;inset:0;z-index:5;display:none}
+.stage.hide-ui .tap-layer{display:block}
+.stage.panel-right .tap-layer{right:26%}
+.stage.panel-left .tap-layer{left:26%}
+@media(max-width:900px){.stage.panel-right .tap-layer{right:40%}.stage.panel-left .tap-layer{left:40%}}
+/* Pilihan lagu backsound di Pengaturan */
+.backsound-list{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0 4px}
+.backsound-opt{min-height:44px;padding:9px 16px;border-radius:999px;background:rgba(244,234,216,.08);
+  color:var(--cream);border:1.5px solid rgba(244,234,216,.5);font-weight:700;font-size:13.5px;cursor:pointer}
+.backsound-opt.on{background:var(--cream);color:#0E2A23;border-color:#FFF7EA}
+.backsound-opt:active{transform:scale(.95)}
+.stage-top{pointer-events:none}
+.ctl-back-top{pointer-events:auto;min-height:44px;padding:9px 16px;font-size:14px;margin-right:auto}
+.stage.hide-ui .ctl-back-top{opacity:0;pointer-events:none}
+@media(max-width:900px){
+  .topbar{gap:8px}
+  .logo{font-size:19px}
+  .indicators{gap:8px}
+  #backsoundLabel{display:none}
+  .ghost-btn{padding:10px 11px}
+  .searchbox{min-width:150px}
+}
