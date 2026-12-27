@@ -103,9 +103,23 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 .marquee-track{flex:1;overflow:hidden;white-space:nowrap}
 .marquee-track span{display:inline-block;padding-left:100%;font-size:13.5px;font-weight:600;color:var(--cream);text-shadow:0 1px 4px rgba(0,0,0,.95);animation:marquee 22s linear infinite}
 @keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-100%)}}
-.stage-controls{position:absolute;left:0;right:0;bottom:38px;display:flex;justify-content:center;align-items:center;gap:10px;padding:12px 16px 4px;background:linear-gradient(transparent,rgba(6,20,16,.78));transition:opacity .35s}
-.ctl{display:inline-flex;align-items:center;gap:8px;background:rgba(18,54,44,.92);color:var(--cream);border:1px solid #2A5546;border-radius:10px;padding:12px 18px;font-weight:700;font-size:14px}
-.ctl.main{background:var(--orange);color:#FFF7EA;border-color:var(--orange);padding:14px 24px;font-size:15px}
+/* Garis progres lagu: tipis, selalu terlihat di atas strip tulisan berjalan */
+.song-progress{position:absolute;left:0;right:0;bottom:30px;height:26px;display:flex;align-items:center;gap:10px;padding:0 14px;background:rgba(6,20,16,.45);cursor:pointer;z-index:4}
+.progress-track{flex:1;height:4px;border-radius:2px;background:rgba(244,234,216,.32);overflow:hidden}
+.progress-track i{display:block;height:100%;width:0;background:var(--orange);border-radius:2px}
+.time-label{flex:none;font-size:13px;font-weight:700;color:var(--cream);text-shadow:0 1px 4px rgba(0,0,0,.95);font-variant-numeric:tabular-nums;transition:opacity .35s}
+.time-remain{color:#FFC9A3}
+.stage.hide-ui .time-label{opacity:0}
+/* Kontrol full screen: kapsul jelas tombol, sentuh besar */
+.stage-controls{position:absolute;left:0;right:0;bottom:62px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;padding:14px 16px 6px;background:linear-gradient(transparent,rgba(6,20,16,.82));transition:opacity .35s;z-index:6}
+.ctl{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;min-width:52px;padding:12px 16px;border-radius:999px;background:rgba(10,34,28,.94);color:var(--cream);border:2px solid rgba(244,234,216,.85);box-shadow:0 4px 16px rgba(0,0,0,.55),inset 0 1px 0 rgba(244,234,216,.18);font-weight:800;font-size:15px;letter-spacing:.01em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .08s,background .12s,color .12s}
+.ctl svg{flex:none}
+.ctl:active{transform:scale(.94);background:var(--cream);color:#0E2A23}
+.ctl:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.ctl.main{background:var(--orange);color:#FFF7EA;border-color:#FFD9BE;padding:14px 28px;font-size:16px}
+.ctl.main:active{background:#FFF7EA;color:#B44A12}
+.ctl.next{background:var(--cream);color:#0E2A23;border-color:#FFF7EA;padding:14px 28px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.6),0 0 0 2px rgba(232,106,44,.55)}
+.ctl.next:active{background:var(--orange);color:#FFF7EA}
 .ctl.vol{cursor:default}
 .ctl.vol input{width:110px;accent-color:var(--orange)}
 .stage.hide-ui .stage-top,.stage.hide-ui .stage-controls,.stage.hide-ui .score-chip{opacity:0;pointer-events:none}
@@ -165,3 +179,43 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 
 .clear-search{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:50%;background:var(--green-3);color:var(--cream);cursor:pointer}
 .clear-search[hidden]{display:none}
+
+/* Panel kanan kecil: video menyusut mulus, panel meluncur dari kanan */
+.stage-media{transition:width .45s cubic-bezier(.22,.9,.28,1)}
+.stage-top,.stage-controls,.song-progress,.next-marquee{transition:right .45s cubic-bezier(.22,.9,.28,1),opacity .35s}
+.stage.panel-open .stage-media{width:74%}
+.stage.panel-open .stage-top,.stage.panel-open .stage-controls,.stage.panel-open .song-progress,.stage.panel-open .next-marquee{right:26%}
+.stage.panel-open .score-overlay{right:26%}
+.score-overlay{transition:right .45s cubic-bezier(.22,.9,.28,1)}
+.side-panel{position:absolute;top:0;right:0;bottom:0;width:26%;min-width:270px;background:rgba(12,36,30,.98);border-left:1px solid var(--line);padding:16px;overflow-y:auto;overflow-x:hidden;z-index:7;transform:translateX(105%);transition:transform .45s cubic-bezier(.22,.9,.28,1);visibility:hidden}
+.stage.panel-open .side-panel{transform:translateX(0);visibility:visible}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.panel-close{flex:none;width:48px;height:48px;border-radius:999px;background:rgba(244,234,216,.1);color:var(--cream);border:2px solid rgba(244,234,216,.7);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .08s,background .12s}
+.panel-close:active{transform:scale(.92);background:var(--cream);color:#0E2A23}
+.panel-search{display:flex;gap:8px;margin:12px 0}
+.panel-search input{flex:1;min-width:0;height:50px;border-radius:999px;border:2px solid rgba(244,234,216,.55);background:rgba(6,20,16,.6);color:var(--cream);padding:0 16px;font-size:15px;font-family:inherit}
+.panel-search input::placeholder{color:var(--sage-2)}
+.panel-search .cream-btn{flex:none}
+.panel-card{display:flex;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:rgba(244,234,216,.04);animation:fadeUp .4s cubic-bezier(.22,.9,.28,1) both}
+.panel-card img{width:96px;height:54px;object-fit:cover;border-radius:8px;flex:none;background:var(--green-3)}
+.panel-card-main{flex:1;min-width:0}
+.panel-card-main b{display:block;font-size:14px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel-card-main small{display:block;color:var(--sage-2);font-size:12px;margin:3px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel-card-actions{display:flex;gap:8px}
+.panel-card-actions button{min-height:44px;padding:8px 14px;border-radius:999px;font-weight:800;font-size:13px;cursor:pointer;border:2px solid rgba(244,234,216,.8);transition:transform .08s,background .12s}
+.panel-card-actions .p-play{background:var(--orange);color:#FFF7EA;border-color:#FFD9BE}
+.panel-card-actions .p-queue{background:rgba(10,34,28,.94);color:var(--cream)}
+.panel-card-actions button:active{transform:scale(.93)}
+.panel-card-actions button.added{background:var(--cream);color:#0E2A23}
+.panel-queue{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.result-row{animation:fadeUp .4s cubic-bezier(.22,.9,.28,1) both}
+.score-card{animation:scoreIn .5s cubic-bezier(.2,1.4,.36,1) both}
+@keyframes scoreIn{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+.qitem{animation:fadeUp .35s cubic-bezier(.22,.9,.28,1) both}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+.bump{animation:bump .35s ease}
+@media (prefers-reduced-motion:reduce){
+  .stage-media,.stage-top,.stage-controls,.song-progress,.next-marquee,.side-panel,.score-overlay,.ctl,.panel-close{transition:none}
+  .panel-card,.result-row,.score-card,.qitem,.bump,.marquee-track span{animation:none}
+}

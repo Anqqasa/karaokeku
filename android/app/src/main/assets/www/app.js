@@ -24,6 +24,8 @@ let fileEl = null;
 let scoringFor = null;      // lagu yang sedang dinilai
 let scoreTimer = null, scoreCountdownInt = null;
 let uiTimer = null;
+let playbackRate = 1;
+const SPEEDS = [0.75,1,1.25,1.5];
 let toastTimer = null;
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -82,7 +84,7 @@ function renderContent(){
     } else if(searchState.status==='done' && searchState.items.length){
       body = `<p class="label" style="margin:16px 0 4px">Hasil untuk “${esc(searchState.query)}” · ${searchState.items.length} video karaoke</p>` +
         searchState.items.map((it,i)=>`
-        <div class="row result-row" data-result="${i}">
+        <div class="row result-row" data-result="${i}" style="animation-delay:${Math.min(i,10)*45}ms">
           <span class="num">${String(i+1).padStart(2,'0')}</span>
           <img class="thumb" src="${esc(it.thumbnail)}" alt="" loading="lazy">
           <div class="result-main"><b class="title">${esc(it.title)}</b>
@@ -206,6 +208,11 @@ function serverSearch(q){
   return serverSearchOnce(q).catch(()=>new Promise(r=>setTimeout(r,1200))
     .then(()=>serverSearchOnce(q)));
 }
+function searchSongs(q){
+  const primary = (Native && Native.searchYouTube) ? nativeSearch(q) : serverSearch(q);
+  return primary.catch(()=> (Native && Native.searchYouTube)
+    ? serverSearch(q) : Promise.reject(new Error('gagal')));
+}
 function doSearch(){
   const q = $('searchInput').value.trim();
   if(mode==='file'){
@@ -217,9 +224,7 @@ function doSearch(){
   if(!q){ toast('Ketik judul lagu atau penyanyi dulu.'); return; }
   searchState = {status:'loading', query:q, items:[], error:''};
   renderContent();
-  const primary = (Native && Native.searchYouTube) ? nativeSearch(q) : serverSearch(q);
-  primary
-    .catch(()=> (Native && Native.searchYouTube) ? serverSearch(q) : Promise.reject(new Error('gagal')))
+  searchSongs(q)
     .then(d=>{
       if(searchState.query!==q) return;
       searchState = {status:'done', query:q, items:Array.isArray(d.items)?d.items:[], error:''};
@@ -292,6 +297,9 @@ function renderQueue(){
     </li>`).join('');
   $('queueList').innerHTML = html;
   $('stageQueueList').innerHTML = html;
+  const pql=$('panelQueueList'); if(pql) pql.innerHTML = html;
+  const pqe=$('panelQueueEmpty'); if(pqe) pqe.hidden = queue.length>0;
+  const pqc=$('panelQueueCount'); if(pqc) pqc.textContent = queue.length ? '· '+queue.length+' lagu' : '';
   document.querySelectorAll('[data-qremove]').forEach(b=>b.onclick=()=>{
     queue.splice(+b.dataset.qremove,1); save(); renderQueue();
   });
@@ -315,10 +323,13 @@ function showStage(item){
   $('stageTitle').textContent = item.title;
   $('stageSource').textContent = item.type==='youtube' ? 'YouTube' : 'File Saya';
   $('scoreOverlay').hidden = true;
+  updateProgress(0,0);
   showUi();
   refreshStatus();
 }
 function hideStage(){
+  $('stage').classList.remove('panel-open');
+  fadeBacksound(true);
   stopPlayers();
   $('stage').hidden = true;
   nowPlaying = null; scoringFor = null;
@@ -331,6 +342,7 @@ function stopPlayers(){
   ytPlayer = null; ytReady = false; fileEl = null;
 }
 function playNow(item){
+  fadeBacksound(false);
   clearScoreTimers();
   nowPlaying = item;
   showStage(item);
@@ -345,7 +357,7 @@ function playYouTube(item){
       width:'100%', height:'100%', videoId:item.id,
       playerVars:{controls:0, fs:0, rel:0, iv_load_policy:3, playsinline:1, autoplay:1, modestbranding:1},
       events:{
-        onReady:e=>{ ytReady=true; e.target.setVolume(+$('ctlVolume').value); e.target.playVideo(); },
+        onReady:e=>{ ytReady=true; e.target.setVolume(+$('ctlVolume').value); try{e.target.setPlaybackRate(playbackRate);}catch(err){} e.target.playVideo(); },
         onStateChange:e=>{
           if(e.data===YT.PlayerState.PLAYING){ setPlayIcon(true); startScoringOnce(); }
           else if(e.data===YT.PlayerState.PAUSED){ setPlayIcon(false); if(Native) Native.pauseScoring(); }
@@ -379,6 +391,7 @@ function playFile(item){
     : `<div class="audio-backdrop"><img src="panggung-1.jpg" alt=""><h2>${esc(item.title)}</h2><p>File Saya · tanpa iklan</p></div><audio id="filePlayer" src="${esc(src)}" autoplay></audio>`;
   fileEl = $('filePlayer');
   fileEl.volume = $('ctlVolume').value/100;
+  fileEl.playbackRate = playbackRate;
   fileEl.addEventListener('playing', ()=>{ setPlayIcon(true); startScoringOnce(); });
   fileEl.addEventListener('pause', ()=>{ setPlayIcon(false); if(Native && !fileEl.ended) Native.pauseScoring(); });
   fileEl.addEventListener('ended', onSongEnded);
@@ -418,9 +431,141 @@ $('ctlBack').onclick = ()=>{
 $('ctlQueue').onclick = ()=>{ $('stageQueue').hidden = !$('stageQueue').hidden; showUi(); };
 $('closeStageQueue').onclick = ()=>{ $('stageQueue').hidden = true; };
 $('stage').addEventListener('click', e=>{
-  if(e.target.closest('.stage-controls') || e.target.closest('.stage-queue') || e.target.closest('.score-overlay')) return;
+  if(e.target.closest('.stage-controls') || e.target.closest('.song-progress') || e.target.closest('.side-panel') || e.target.closest('.stage-queue') || e.target.closest('.score-overlay')) return;
   $('stage').classList.contains('hide-ui') ? showUi() : hideUiSoon(600);
 });
+/* ---------- Penanda waktu lagu ---------- */
+function fmtTime(sec){
+  if(!isFinite(sec) || sec<0) sec=0;
+  sec=Math.floor(sec);
+  const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60;
+  return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0');
+}
+function songTimes(){
+  try{
+    if(nowPlaying && nowPlaying.type==='youtube' && ytPlayer && ytReady)
+      return {cur:ytPlayer.getCurrentTime()||0, dur:ytPlayer.getDuration()||0};
+    if(fileEl) return {cur:fileEl.currentTime||0, dur:isFinite(fileEl.duration)?fileEl.duration:0};
+  }catch(e){}
+  return {cur:0,dur:0};
+}
+function updateProgress(cur,dur){
+  const pct = dur>0 ? Math.min(100,Math.max(0,cur/dur*100)) : 0;
+  $('progressFill').style.width = pct+'%';
+  $('timeElapsed').textContent = fmtTime(cur);
+  $('timeRemain').textContent = '-'+fmtTime(Math.max(0,dur-cur));
+  $('timeTotal').textContent = '/ '+fmtTime(dur);
+  $('songProgress').setAttribute('aria-valuenow', Math.round(pct));
+}
+setInterval(()=>{
+  if($('stage').hidden || !nowPlaying) return;
+  const t=songTimes(); updateProgress(t.cur,t.dur);
+},500);
+$('songProgress').addEventListener('click', e=>{
+  e.stopPropagation();
+  const t=songTimes(); if(!(t.dur>0)) return;
+  const track=$('songProgress').querySelector('.progress-track');
+  const rect=track.getBoundingClientRect();
+  const ratio=Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width));
+  const target=ratio*t.dur;
+  try{
+    if(nowPlaying.type==='youtube' && ytPlayer && ytReady) ytPlayer.seekTo(target,true);
+    else if(fileEl) fileEl.currentTime=target;
+  }catch(err){}
+  updateProgress(target,t.dur);
+  showUi();
+});
+function seekToSecond(target){
+  const t=songTimes(); if(!(t.dur>0)) return;
+  target=Math.min(t.dur,Math.max(0,target));
+  try{
+    if(nowPlaying.type==='youtube' && ytPlayer && ytReady) ytPlayer.seekTo(target,true);
+    else if(fileEl) fileEl.currentTime=target;
+  }catch(err){}
+  updateProgress(target,t.dur);
+}
+function seekBy(delta){ const t=songTimes(); seekToSecond(t.cur+delta); showUi(); }
+$('ctlBack10').onclick=()=>seekBy(-10);
+$('ctlFwd10').onclick=()=>seekBy(10);
+$('ctlSpeed').onclick=()=>{
+  const i=SPEEDS.indexOf(playbackRate);
+  playbackRate=SPEEDS[(i+1)%SPEEDS.length];
+  $('ctlSpeedLabel').textContent=String(playbackRate).replace('.',',')+'x';
+  try{
+    if(nowPlaying && nowPlaying.type==='youtube' && ytPlayer && ytReady) ytPlayer.setPlaybackRate(playbackRate);
+    if(fileEl) fileEl.playbackRate=playbackRate;
+  }catch(err){}
+  toast('Kecepatan putar '+String(playbackRate).replace('.',',')+'x');
+  showUi();
+};
+/* Geser garis progres untuk lompat ke bagian lagu */
+let progressDragging=false;
+function progressSeekFromEvent(e){
+  const track=$('songProgress').querySelector('.progress-track');
+  const rect=track.getBoundingClientRect();
+  const t=songTimes(); if(!(t.dur>0)) return;
+  const ratio=Math.min(1,Math.max(0,(e.clientX-rect.left)/rect.width));
+  seekToSecond(ratio*t.dur);
+}
+$('songProgress').addEventListener('pointerdown',e=>{
+  progressDragging=true; e.stopPropagation();
+  try{$('songProgress').setPointerCapture(e.pointerId);}catch(err){}
+  progressSeekFromEvent(e); showUi();
+});
+$('songProgress').addEventListener('pointermove',e=>{
+  if(progressDragging){ e.stopPropagation(); progressSeekFromEvent(e); }
+});
+['pointerup','pointercancel'].forEach(ev=>$('songProgress').addEventListener(ev,()=>{
+  progressDragging=false; showUi();
+}));
+/* ---------- Panel kanan: cari lagu tanpa menghentikan lagu ---------- */
+let panelItems = [];
+function setPanel(open){
+  $('stage').classList.toggle('panel-open', open);
+  $('sidePanel').setAttribute('aria-hidden', open?'false':'true');
+  if(open){ showUi(); setTimeout(()=>$('panelSearchInput').focus(),350); }
+}
+$('ctlSearchPanel').onclick=()=>setPanel(true);
+$('closePanel').onclick=()=>setPanel(false);
+function panelSearch(){
+  const q=$('panelSearchInput').value.trim();
+  if(!q){ toast('Ketik judul lagu atau penyanyi dulu.'); return; }
+  $('panelResults').innerHTML='<p class="fineprint">Mencari versi karaoke untuk “'+esc(q)+'”… lagu tetap jalan.</p>';
+  searchSongs(q).then(d=>{
+    panelItems=Array.isArray(d.items)?d.items:[];
+    if(!panelItems.length){
+      $('panelResults').innerHTML='<p class="fineprint">Tidak ketemu. Coba judul atau penyanyi lain.</p>';
+      return;
+    }
+    $('panelResults').innerHTML=panelItems.map((it,i)=>`
+      <div class="panel-card" style="animation-delay:${Math.min(i,10)*45}ms">
+        <img src="${esc(it.thumbnail)}" alt="" loading="lazy">
+        <div class="panel-card-main">
+          <b title="${esc(it.title)}">${esc(it.title)}</b>
+          <small>${esc(it.channel)}${it.duration?' · '+esc(it.duration):''}${it.viewsText?' · '+esc(it.viewsText)+' x ditonton':''}</small>
+          <div class="panel-card-actions">
+            <button class="p-play" data-panel-play="${i}" type="button">Putar</button>
+            <button class="p-queue" data-panel-queue="${i}" type="button">+ Antrean</button>
+          </div>
+        </div>
+      </div>`).join('');
+    document.querySelectorAll('[data-panel-play]').forEach(b=>b.onclick=()=>{
+      const it=panelItems[+b.dataset.panelPlay];
+      playNow({type:'youtube',id:it.id,title:it.title,sub:it.channel||'YouTube'});
+    });
+    document.querySelectorAll('[data-panel-queue]').forEach(b=>b.onclick=()=>{
+      const it=panelItems[+b.dataset.panelQueue];
+      addQueue({type:'youtube',id:it.id,title:it.title,sub:it.channel||'YouTube'});
+      b.textContent='Masuk antrean'; b.classList.add('added','bump');
+      const qc=$('panelQueueCount'); if(qc){ qc.classList.remove('bump'); void qc.offsetWidth; qc.classList.add('bump'); }
+      setTimeout(()=>{ b.textContent='+ Antrean'; b.classList.remove('added','bump'); },1600);
+    });
+  }).catch(()=>{
+    $('panelResults').innerHTML='<p class="fineprint">Pencarian gagal. Periksa koneksi lalu coba lagi, lagu tetap jalan.</p>';
+  });
+}
+$('panelSearchBtn').onclick=panelSearch;
+$('panelSearchInput').addEventListener('keydown',e=>{ if(e.key==='Enter') panelSearch(); });
 function showUi(){
   $('stage').classList.remove('hide-ui');
   clearTimeout(uiTimer);
@@ -589,6 +734,114 @@ function applause(score){
     }
   }catch(e){}
 }
+
+
+/* ---------- Backsound beranda: piano akustik hangat ----------
+   Komposisi asli KaraokeKu, sintesis WebAudio lokal (bebas hak cipta
+   pihak ketiga): progresi akor hangat, arpeggio piano lembut, gema
+   ringan, volume kecil. Hanya di beranda setelah interaksi pertama;
+   fade out saat lagu diputar agar mikrofon penilaian bersih. */
+let backsoundOn = localStorage.getItem('kk-backsound') !== 'off';
+let backsoundCtx=null, backsoundGain=null, backsoundTimer=null, backsoundStep=0, backsoundNextTime=0, backsoundWanted=false;
+const BS_CHORDS=[
+  [261.63,329.63,392.00,493.88], // Cmaj7
+  [220.00,261.63,329.63,392.00], // Am7
+  [174.61,220.00,261.63,329.63], // Fmaj7
+  [196.00,246.94,293.66,392.00], // G
+  [164.81,196.00,246.94,293.66], // Em7
+  [220.00,261.63,329.63,440.00], // Am
+  [146.83,174.61,220.00,261.63], // Dm7
+  [196.00,246.94,293.66,349.23]  // G7
+];
+const BS_MELODY=[659.25,587.33,523.25,587.33,783.99,659.25,587.33,493.88];
+function pianoNote(ctx,dest,freq,time,vel,dur){
+  const g=ctx.createGain();
+  g.gain.setValueAtTime(0.0001,time);
+  g.gain.exponentialRampToValueAtTime(vel,time+0.012);
+  g.gain.exponentialRampToValueAtTime(vel*0.35,time+0.35);
+  g.gain.exponentialRampToValueAtTime(0.0001,time+dur);
+  const filter=ctx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=2200;
+  g.connect(filter); filter.connect(dest);
+  [[1,1],[2,0.42],[3,0.16],[4,0.06]].forEach(([mult,amp])=>{
+    const osc=ctx.createOscillator(); osc.type='sine'; osc.frequency.value=freq*mult;
+    const og=ctx.createGain(); og.gain.value=amp;
+    osc.connect(og); og.connect(g); osc.start(time); osc.stop(time+dur+0.05);
+  });
+}
+function ensureBacksound(){
+  if(backsoundCtx) return true;
+  try{
+    backsoundCtx=new (window.AudioContext||window.webkitAudioContext)();
+    backsoundGain=backsoundCtx.createGain(); backsoundGain.gain.value=0;
+    const dry=backsoundCtx.createGain(); dry.gain.value=0.82;
+    const delay=backsoundCtx.createDelay(1); delay.delayTime.value=0.28;
+    const fb=backsoundCtx.createGain(); fb.gain.value=0.32;
+    const wet=backsoundCtx.createGain(); wet.gain.value=0.22;
+    backsoundGain.connect(dry); dry.connect(backsoundCtx.destination);
+    backsoundGain.connect(delay); delay.connect(fb); fb.connect(delay);
+    delay.connect(wet); wet.connect(backsoundCtx.destination);
+    return true;
+  }catch(e){ return false; }
+}
+function scheduleBacksound(){
+  if(!backsoundCtx) return;
+  const beat=0.62;
+  while(backsoundNextTime < backsoundCtx.currentTime + 1.6){
+    const bar=Math.floor(backsoundStep/8), pos=backsoundStep%8;
+    const chord=BS_CHORDS[bar%BS_CHORDS.length];
+    const t=backsoundNextTime;
+    if(pos===0) pianoNote(backsoundCtx,backsoundGain,chord[0]/2,t,0.20,2.6);
+    const order=[0,1,2,3,2,1,2,3];
+    const idx=order[(pos+bar)%8];
+    pianoNote(backsoundCtx,backsoundGain,chord[idx],t,0.11,1.9);
+    if(pos===4 && bar%2===1)
+      pianoNote(backsoundCtx,backsoundGain,BS_MELODY[bar%BS_MELODY.length],t+beat/2,0.07,1.6);
+    backsoundStep++; backsoundNextTime+=beat;
+  }
+}
+function fadeBacksound(on){
+  backsoundWanted=!!on;
+  if(!backsoundOn || !on){
+    if(backsoundCtx && backsoundGain){
+      const now=backsoundCtx.currentTime;
+      backsoundGain.gain.cancelScheduledValues(now);
+      backsoundGain.gain.setTargetAtTime(0,now,0.35);
+    }
+    return;
+  }
+  if(!ensureBacksound()) return;
+  if(backsoundCtx.state==='suspended') backsoundCtx.resume();
+  if(!backsoundTimer){
+    backsoundNextTime=backsoundCtx.currentTime+0.08;
+    scheduleBacksound();
+    backsoundTimer=setInterval(scheduleBacksound,400);
+  }
+  const now=backsoundCtx.currentTime;
+  backsoundGain.gain.cancelScheduledValues(now);
+  backsoundGain.gain.setTargetAtTime(0.16,now,0.8);
+}
+function renderBacksoundBtn(){
+  $('backsoundLabel').textContent=backsoundOn?'Backsound nyala':'Backsound mati';
+  $('backsoundBtn').setAttribute('aria-pressed',backsoundOn?'true':'false');
+  $('backsoundToggle').textContent=backsoundOn?'Matikan backsound':'Hidupkan backsound';
+}
+function toggleBacksound(){
+  backsoundOn=!backsoundOn;
+  localStorage.setItem('kk-backsound',backsoundOn?'on':'off');
+  renderBacksoundBtn();
+  fadeBacksound(backsoundOn && $('stage').hidden);
+  toast(backsoundOn?'Backsound piano dinyalakan.':'Backsound dimatikan.');
+}
+$('backsoundBtn').onclick=toggleBacksound;
+$('backsoundToggle').onclick=toggleBacksound;
+renderBacksoundBtn();
+let backsoundArmed=false;
+function armBacksound(){
+  if(backsoundArmed) return; backsoundArmed=true;
+  if($('stage').hidden) fadeBacksound(true);
+}
+document.addEventListener('pointerdown',armBacksound,{once:false});
+document.addEventListener('keydown',armBacksound);
 
 /* ---------- Pengaturan, izin, QR ---------- */
 const PERMS = [

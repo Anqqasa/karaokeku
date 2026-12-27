@@ -20,6 +20,8 @@ Yang berjalan di APK:
 - Antrean campur YouTube + File Saya bertanda sumber, Lewati/Putar Berikutnya, kategori mengisi kata pencarian.
 - Strip tulisan berjalan sangat tipis di tepi bawah video: lagu selanjutnya dari antrean asli, semi-transparan, bukan oranye, tidak menutupi lirik/tombol/nilai.
 - Penilaian otomatis per lagu mengikuti antrean: lagu diputar langsung dinilai (kalibrasi otomatis + peredam gema/bising native), lagu selesai nilai besar tampil di tengah layar di atas video dengan tepuk tangan sintesis lokal sesuai nilai, lalu lagu berikutnya otomatis diputar dan dinilai lagi. Suara diproses lokal, tidak diunggah.
+- Backsound beranda piano akustik hangat: komposisi asli KaraokeKu dengan sintesis WebAudio lokal di perangkat (bebas hak cipta pihak ketiga), volume kecil setelah interaksi pertama, fade out saat lagu karaoke diputar agar penilaian bersih, fade in saat kembali ke beranda; bisa dimatikan/dihidupkan di beranda dan Pengaturan, pilihan diingat.
+- Panel kanan kecil saat lagu diputar (tombol Cari Lagu, bisa dibuka-tutup): video menyusut ke sekitar 74% layar, panel 26% berisi cari lagu, hasil kartu kecil, dan antrean; lagu dan penilaian tetap jalan. Kontrol full screen berbentuk kapsul jelas tombol, ada garis progres + sisa waktu, Mundur/Maju 10 detik, dan kecepatan 0,75x-1,5x.
 - Pengaturan: daftar izin (mikrofon, file, notifikasi, layar tetap menyala, layar penuh, penyimpanan) dengan status nyata, dan QR Remote ke https://karaokeku-delta.vercel.app/?remote=1.
 
 Batas jujur versi basic:

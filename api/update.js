@@ -7,8 +7,8 @@ module.exports = (req, res) => {
   res.status(200).json({
     versionCode: 3,
     versionName: '0.1.2',
-    notes: 'Pencarian diperkuat: dicari dari perangkatmu sendiri dengan coba ulang otomatis, judul lagu persis diutamakan, daftar hasil langsung terlihat.',
+    notes: 'Pencarian dari perangkatmu sendiri, panel Cari Lagu saat lagu diputar, tombol full screen jelas, garis progres dan sisa waktu, mundur/maju 10 detik, kecepatan putar, backsound piano beranda, animasi halus.',
     apkUrl: 'https://karaokeku-delta.vercel.app/api/apk',
-    sha256: 'ba9eff1658b129d24313837da90cff7130d5ad90917c70fc606492dd0d960024'
+    sha256: 'eef9a38abae34c792beff64e548193a40e325cd09f726c2b1ecd1f1656a2fb20'
   });
 };

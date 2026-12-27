@@ -32,6 +32,10 @@
         <span id="indBatteryText">—</span>
       </span>
     </div>
+    <button class="ghost-btn" id="backsoundBtn" type="button" aria-pressed="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" stroke-linecap="round"/></svg>
+      <span id="backsoundLabel">Backsound nyala</span>
+    </button>
     <button class="ghost-btn" id="settingsBtn" type="button">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
       <span>Pengaturan</span>
@@ -99,6 +103,12 @@
     <span id="scoreChipText">Menilai…</span>
     <span class="chip-meter"><i id="chipLevel"></i></span>
   </div>
+  <div class="song-progress" id="songProgress" role="slider" aria-label="Posisi lagu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <span class="time-label" id="timeElapsed">0:00</span>
+    <div class="progress-track"><i id="progressFill"></i></div>
+    <span class="time-label time-remain" id="timeRemain">-0:00</span>
+    <span class="time-label time-total" id="timeTotal">/ 0:00</span>
+  </div>
   <div class="next-marquee" id="nextMarquee">
     <span class="next-label">Selanjutnya</span>
     <div class="marquee-track"><span id="marqueeText">Antrean kosong, pilih lagu berikutnya.</span></div>
@@ -110,11 +120,23 @@
     <button class="ctl main" id="ctlPlayPause" type="button">
       <svg id="ctlPlayIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg><span id="ctlPlayLabel">Jeda</span>
     </button>
+    <button class="ctl" id="ctlBack10" type="button" aria-label="Mundur 10 detik">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9l5 4"/><path d="M18 5l-5 4 5 4" transform="translate(0 3)"/><text x="12" y="22" text-anchor="middle" font-size="6.5" fill="currentColor" stroke="none" font-weight="700">10</text></svg><span>-10 dtk</span>
+    </button>
+    <button class="ctl" id="ctlFwd10" type="button" aria-label="Maju 10 detik">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 5 5 4-5 4"/><path d="m6 5 5 4-5 4" transform="translate(0 3)"/><text x="12" y="22" text-anchor="middle" font-size="6.5" fill="currentColor" stroke="none" font-weight="700">10</text></svg><span>+10 dtk</span>
+    </button>
+    <button class="ctl" id="ctlSpeed" type="button" aria-label="Kecepatan putar">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4.5-4.5"/><circle cx="12" cy="14" r="1.4" fill="currentColor" stroke="none"/></svg><span id="ctlSpeedLabel">1x</span>
+    </button>
     <button class="ctl" id="ctlSkip" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg><span>Lewati</span>
     </button>
-    <button class="ctl" id="ctlNext" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg><span>Berikutnya</span>
+    <button class="ctl next" id="ctlNext" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg><span>Selanjutnya</span>
+    </button>
+    <button class="ctl" id="ctlSearchPanel" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><span>Cari Lagu</span>
     </button>
     <button class="ctl" id="ctlQueue" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Antrean</span>
@@ -124,6 +146,26 @@
       <input id="ctlVolume" type="range" min="0" max="100" value="80" aria-label="Volume">
     </label>
   </div>
+  <aside class="side-panel" id="sidePanel" aria-hidden="true">
+    <div class="panel-head">
+      <p class="label">Cari lagu berikutnya</p>
+      <button class="panel-close" id="closePanel" type="button" aria-label="Tutup panel">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+    </div>
+    <div class="panel-search">
+      <input id="panelSearchInput" type="search" placeholder="Judul lagu atau penyanyi" autocomplete="off">
+      <button class="cream-btn" id="panelSearchBtn" type="button">Cari</button>
+    </div>
+    <div class="panel-results" id="panelResults">
+      <p class="fineprint">Cari lagu di sini, lagu yang sedang diputar tetap jalan dan penilaian tetap aktif.</p>
+    </div>
+    <div class="panel-queue">
+      <p class="label">Antrean <span id="panelQueueCount"></span></p>
+      <ol class="queue-list" id="panelQueueList"></ol>
+      <p class="fineprint" id="panelQueueEmpty">Antrean kosong.</p>
+    </div>
+  </aside>
   <aside class="stage-queue" id="stageQueue" hidden>
     <div class="queue-head"><p class="label">Antrean lagu</p><button class="ghost-btn" id="closeStageQueue" type="button">Tutup</button></div>
     <ol class="queue-list" id="stageQueueList"></ol>
@@ -165,9 +207,15 @@
       <button class="ghost-btn" id="closePerm" type="button">Tutup</button>
     </div>
     <div class="perm-list" id="permList"></div>
+    <div class="qr-section" id="backsoundSection">
+      <p class="label">Backsound beranda</p>
+      <h3>Piano akustik hangat</h3>
+      <p class="fineprint">Musik latar asli KaraokeKu, dibuat dengan sintesis lokal di perangkat. Bunyi kecil di beranda, berhenti saat lagu karaoke diputar agar penilaian bersih.</p>
+      <button class="cream-btn" id="backsoundToggle" type="button" style="margin-top:10px">Matikan backsound</button>
+    </div>
     <div class="qr-section" id="updateSection">
       <p class="label">Pembaruan aplikasi</p>
-      <h3 id="updateVersionLabel">KaraokeKu 0.1.1</h3>
+      <h3 id="updateVersionLabel">KaraokeKu 0.1.2</h3>
       <p class="fineprint" id="updateStatus">Update dicek otomatis setiap aplikasi dibuka.</p>
       <button class="cream-btn" id="checkUpdateBtn" type="button" style="margin-top:10px">Cek Update</button>
     </div>
