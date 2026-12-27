@@ -17,7 +17,7 @@ body.mode-dtv button:focus-visible,body.mode-dtv input:focus-visible,body.remote
 .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:23px;white-space:nowrap}
 .logo svg{color:var(--orange)}
 .searchbox{position:relative;flex:1;display:flex;align-items:center;gap:10px;background:var(--green-2);border:1px solid #2A5546;border-radius:10px;padding:0 14px;color:var(--sage-2);min-width:0}
-.searchbox input{flex:1;background:none;border:0;color:var(--cream);font:600 16px 'Plus Jakarta Sans',sans-serif;padding:13px 38px 13px 0;min-width:0}
+.searchbox input{flex:1;background:none;border:0;color:var(--cream);font:600 16px 'Plus Jakarta Sans',sans-serif;padding:13px 82px 13px 0;min-width:0}
 /* Hapus X bawaan input search; hanya tombol X putih KaraokeKu yang tampil */
 input[type="search"]::-webkit-search-cancel-button,input[type="search"]::-webkit-search-decoration,input[type="search"]::-webkit-search-results-button,input[type="search"]::-webkit-search-results-decoration{-webkit-appearance:none;appearance:none;display:none}
 input[type="search"]::-ms-clear{display:none;width:0;height:0}
@@ -185,7 +185,7 @@ body.mode-dtv .ctl:focus-visible,body.remote-nav .ctl:focus-visible{outline:3px 
 
 .clear-search{position:absolute;right:10px;top:50%;transform:translateY(-50%);flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:50%;background:var(--green-3);color:#FFF7EA;cursor:pointer;z-index:2}
 .panel-search-wrap{position:relative;flex:1;min-width:0;display:flex}
-.panel-search-wrap input{width:100%;padding-right:44px!important}
+.panel-search-wrap input{width:100%;padding-right:88px!important}
 .panel-search-wrap .clear-search{right:9px}
 .clear-search[hidden]{display:none}
 
@@ -328,3 +328,39 @@ body.mode-dtv .side-tab:focus-visible,body.remote-nav .side-tab:focus-visible{tr
   .stage.panel-left .stage-media{width:60%;margin-left:40%}
   .stage.panel-left .stage-top,.stage.panel-left .stage-controls,.stage.panel-left .song-progress,.stage.panel-left .next-marquee,.stage.panel-left .score-overlay,.stage.panel-left .loading-overlay{left:40%}
 }
+
+.logo-text{display:flex;flex-direction:column;line-height:1.05}
+.logo-text small{font-size:10.5px;font-weight:600;color:var(--sage-2);letter-spacing:.01em;margin-top:2px}
+@media (max-width:900px){.logo-text small{display:none}}
+
+/* Tombol mikrofon pencarian suara: absolut, tidak menggeser kolom */
+.mic-search{position:absolute;right:46px;top:50%;transform:translateY(-50%);z-index:2;
+  display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;
+  border:0;border-radius:50%;background:var(--green-3);color:#FFC9A3;cursor:pointer;
+  transition:transform .18s cubic-bezier(.2,1.4,.36,1),background .15s,color .15s;-webkit-tap-highlight-color:transparent}
+.mic-search:active{transform:translateY(-50%) scale(1.14)}
+.mic-search.listening{background:var(--orange);color:#FFF7EA;transform:translateY(-50%) scale(1.12)}
+.mic-search.listening::before,.mic-search.listening::after{content:"";position:absolute;inset:0;border-radius:50%;
+  border:2px solid rgba(232,106,44,.85);animation:micPulse 1.5s ease-out infinite;pointer-events:none}
+.mic-search.listening::after{animation-delay:.75s}
+@keyframes micPulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.1);opacity:0}}
+.panel-search-wrap .mic-search{right:47px}
+body.mode-dtv .mic-search:focus-visible,body.remote-nav .mic-search:focus-visible{transform:translateY(-50%) scale(1.14)}
+.voice-status{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:80;
+  display:flex;align-items:center;gap:14px;background:rgba(10,34,28,.96);color:var(--cream);
+  border:2px solid rgba(232,106,44,.8);border-radius:999px;padding:14px 24px;
+  font-weight:800;font-size:16px;box-shadow:0 14px 40px rgba(0,0,0,.55);animation:fadeUp .3s ease both;max-width:92vw}
+.voice-waves{display:inline-flex;align-items:center;gap:3px;height:26px}
+.voice-waves i{display:block;width:4px;border-radius:2px;background:var(--orange);height:8px;
+  animation:voiceWave .9s ease-in-out infinite;transform-origin:center}
+.voice-waves i:nth-child(2){animation-delay:.12s}.voice-waves i:nth-child(3){animation-delay:.24s}
+.voice-waves i:nth-child(4){animation-delay:.36s}.voice-waves i:nth-child(5){animation-delay:.48s}
+@keyframes voiceWave{0%,100%{height:8px}50%{height:calc(10px + var(--voice-level,.4)*16px)}}
+@media (prefers-reduced-motion:reduce){
+  .mic-search{transition:none}.mic-search.listening::before,.mic-search.listening::after{animation:none;display:none}
+  .voice-waves i{animation:none;height:14px}.voice-status{animation:none}
+}
+.mic-search{right:10px;transition:right .2s ease,transform .18s cubic-bezier(.2,1.4,.36,1),background .15s,color .15s}
+.searchbox:has(.clear-search:not([hidden])) .mic-search,.panel-search-wrap:has(.clear-search:not([hidden])) .mic-search{right:46px}
+.panel-search-wrap .mic-search{right:9px}
+.panel-search-wrap:has(.clear-search:not([hidden])) .mic-search{right:47px}

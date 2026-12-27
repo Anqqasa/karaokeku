@@ -22,6 +22,21 @@ Arahan Panji, 27 Desember 2026: perhatikan tata letak, desain UI/UX, font, foto 
 - Ikon wajib: mikrofon, cari, antrean, lewati, putar berikutnya, QR remote, favorit, folder file sendiri, dan gelombang suara untuk penghapus vokal.
 - Ikon selalu disertai label teks pada layar TV/tablet agar terbaca dari jauh dan tidak ambigu.
 
+## Nama dan semboyan
+
+Nama aplikasi tetap **KaraokeKu** dengan semboyan: **"KaraokeKu — karaoke di rumah, bergiliran menyanyi."** Semboyan tampil kecil di bawah nama pada beranda dan banner TV.
+
+## Makna ikon aplikasi
+
+Ikon KaraokeKu (disetujui Panji, 28 Desember 2026): latar hijau tua `#0E2A23`, atap rumah krem, mikrofon oranye bakar `#E86A2C`, lengkung penyangga krem, dan tiga titik antrean di bawahnya.
+
+- Atap rumah: karaoke di rumah bersama keluarga.
+- Mikrofon: berani tampil dan menyanyi.
+- Lengkung penyangga: tangan yang memegang, sekaligus senyum.
+- Tiga titik antrean: giliran menyanyi; titik tengah krem adalah yang sedang tampil, titik oranye di sisi adalah yang menunggu.
+
+Ikon yang sama dipakai di launcher Android (termasuk ikon adaptif), banner TV, dan favicon/ikon web remote agar identitasnya satu.
+
 ## Font
 
 - Antarmuka: **Plus Jakarta Sans** (font Indonesia, terbaca jelas di TV/tablet).

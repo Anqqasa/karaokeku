@@ -20,6 +20,9 @@ import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -60,11 +63,15 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 11;
     private static final int REQ_NOTIF = 12;
     private static final int REQ_FILES = 13;
+    private static final int REQ_MIC_VOICE = 14;
     private static final String REMOTE_URL = "https://karaokeku-delta.vercel.app/?remote=1";
 
     private WebView web;
     private FrameLayout root;
     private Scorer scorer;
+    private SpeechRecognizer speech;
+    private String voiceTarget = "home";
+    private boolean pendingVoice = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -345,6 +352,11 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         applyImmersive();
+        if (requestCode == REQ_MIC_VOICE && pendingVoice) {
+            pendingVoice = false;
+            if (hasPerm(Manifest.permission.RECORD_AUDIO)) startVoiceSearch();
+            else voiceError("Izin mikrofon belum diberikan, jadi pencarian suara tidak bisa jalan. Izinkan mikrofon atau ketik manual.");
+        }
         callJs("window.onPermissionsChanged && onPermissionsChanged(" + permissionsJson() + ")");
     }
 
@@ -404,6 +416,100 @@ public class MainActivity extends Activity {
         startActivity(intent);
     }
 
+    // ---------- Pencarian suara (bahasa Indonesia) ----------
+    private void voiceError(String msg) {
+        callJs("window.onVoiceError && onVoiceError(" + JSONObject.quote(voiceTarget)
+                + "," + JSONObject.quote(msg) + ")");
+    }
+    private void stopVoiceSearch() {
+        runOnUiThread(() -> {
+            try { if (speech != null) { speech.cancel(); speech.destroy(); } } catch (Exception ignored) { }
+            speech = null;
+        });
+    }
+    private void startVoiceSearch() {
+        runOnUiThread(() -> {
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                voiceError("Perangkat ini tidak punya layanan pengenalan suara, jadi pencarian suara tidak bisa dipakai. Ketik judul lagunya manual ya.");
+                return;
+            }
+            try { if (speech != null) { speech.cancel(); speech.destroy(); } } catch (Exception ignored) { }
+            speech = SpeechRecognizer.createSpeechRecognizer(this);
+            speech.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle p) {
+                    callJs("window.onVoiceState && onVoiceState(" + JSONObject.quote(voiceTarget) + ",'listening')");
+                }
+                @Override public void onBeginningOfSpeech() { }
+                @Override public void onRmsChanged(float rmsdB) {
+                    double level = Math.max(0, Math.min(1, (rmsdB + 2) / 12.0));
+                    callJs("window.onVoiceLevel && onVoiceLevel(" + level + ")");
+                }
+                @Override public void onBufferReceived(byte[] b) { }
+                @Override public void onEndOfSpeech() {
+                    callJs("window.onVoiceState && onVoiceState(" + JSONObject.quote(voiceTarget) + ",'processing')");
+                }
+                @Override public void onError(int error) {
+                    String msg;
+                    switch (error) {
+                        case SpeechRecognizer.ERROR_NO_MATCH:
+                            msg = "Suara belum tertangkap jelas. Coba sebutkan lagi judul lagunya, atau ketik manual."; break;
+                        case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                            msg = "Tidak ada suara terdengar. Coba lagi, atau ketik manual."; break;
+                        case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+                            msg = "Izin mikrofon belum diberikan. Izinkan mikrofon atau ketik manual."; break;
+                        case SpeechRecognizer.ERROR_NETWORK:
+                        case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+                        case SpeechRecognizer.ERROR_SERVER:
+                            msg = "Layanan pengenalan suara bermasalah (jaringan/server). Coba lagi, atau ketik manual."; break;
+                        case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
+                            msg = "Pengenalan suara sedang sibuk. Tunggu sebentar lalu coba lagi."; break;
+                        case SpeechRecognizer.ERROR_AUDIO:
+                            msg = "Mikrofon bermasalah. Periksa mikrofon, atau ketik manual."; break;
+                        default:
+                            msg = "Pencarian suara gagal di perangkat ini. Ketik judul lagunya manual ya."; break;
+                    }
+                    voiceError(msg);
+                }
+                @Override public void onResults(Bundle results) {
+                    java.util.ArrayList<String> list =
+                            results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (list != null && !list.isEmpty() && list.get(0) != null
+                            && !list.get(0).trim().isEmpty()) {
+                        callJs("window.onVoiceResult && onVoiceResult("
+                                + JSONObject.quote(voiceTarget) + ","
+                                + JSONObject.quote(list.get(0).trim()) + ")");
+                    } else {
+                        voiceError("Suara belum tertangkap jelas. Coba sebutkan lagi judul lagunya, atau ketik manual.");
+                    }
+                }
+                @Override public void onPartialResults(Bundle partial) {
+                    java.util.ArrayList<String> list =
+                            partial.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (list != null && !list.isEmpty() && list.get(0) != null
+                            && !list.get(0).trim().isEmpty()) {
+                        callJs("window.onVoicePartial && onVoicePartial("
+                                + JSONObject.quote(voiceTarget) + ","
+                                + JSONObject.quote(list.get(0).trim()) + ")");
+                    }
+                }
+                @Override public void onEvent(int eventType, Bundle params) { }
+            });
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "id-ID");
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+            try {
+                speech.startListening(intent);
+            } catch (Exception e) {
+                voiceError("Pencarian suara tidak bisa dimulai di perangkat ini. Ketik judul lagunya manual ya.");
+            }
+        });
+    }
+
     public class Bridge {
         @JavascriptInterface public String getStatus() { return statusJson().toString(); }
         @JavascriptInterface public String getPermissions() { return permissionsJson().toString(); }
@@ -440,6 +546,21 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void pickFiles() { runOnUiThread(MainActivity.this::pickFiles); }
+
+        @JavascriptInterface
+        public void startVoiceSearch(String target) {
+            voiceTarget = "panel".equals(target) ? "panel" : "home";
+            if (!hasPerm(Manifest.permission.RECORD_AUDIO)) {
+                pendingVoice = true;
+                runOnUiThread(() -> requestPermissions(
+                        new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC_VOICE));
+                return;
+            }
+            MainActivity.this.startVoiceSearch();
+        }
+
+        @JavascriptInterface
+        public void stopVoiceSearch() { MainActivity.this.stopVoiceSearch(); }
 
         @JavascriptInterface
         public void hideKeyboard() {

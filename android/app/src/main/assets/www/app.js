@@ -714,6 +714,64 @@ $('clearPanelSearch').onclick=e=>{ e.preventDefault(); e.stopPropagation();
   setInputValue($('panelSearchInput'),'');
   syncPanelClearBtn(); hideKeyboard();
 };
+
+/* ---------- Pencarian suara (mikrofon) ---------- */
+let voiceTarget=null, voiceWasBacksound=false;
+function voiceInput(target){ return target==='panel' ? $('panelSearchInput') : $('searchInput'); }
+function voiceButton(target){ return target==='panel' ? $('micPanelSearch') : $('micSearch'); }
+function setVoiceUi(target,listening,text){
+  const b=voiceButton(target); if(b) b.classList.toggle('listening',!!listening);
+  const vs=$('voiceStatus');
+  if(listening){ $('voiceStatusText').textContent=text||'Sebutkan judul lagu...'; vs.hidden=false; }
+  else vs.hidden=true;
+}
+function endVoice(target){
+  setVoiceUi(target,false);
+  if(voiceTarget===target) voiceTarget=null;
+  fadeBacksound(voiceWasBacksound && $('stage').hidden);
+  hideKeyboard();
+}
+function startVoice(target){
+  if(voiceTarget===target){ // ketuk lagi = berhenti
+    if(Native && Native.stopVoiceSearch) Native.stopVoiceSearch();
+    endVoice(target); return;
+  }
+  hideKeyboard();
+  voiceWasBacksound = (typeof backsoundWanted!=='undefined') ? backsoundWanted : false;
+  fadeBacksound(false); // backsound berhenti selama mendengarkan
+  voiceTarget=target;
+  setVoiceUi(target,true,'Sebutkan judul lagu...');
+  if(!Native || !Native.startVoiceSearch){
+    endVoice(target);
+    toast('Pencarian suara hanya ada di aplikasi KaraokeKu. Ketik judul lagunya manual ya.');
+    return;
+  }
+  Native.startVoiceSearch(target);
+}
+window.onVoiceState=function(target,state){
+  if(state==='processing') setVoiceUi(target,true,'Mendengar selesai, mencari...');
+  else setVoiceUi(target,true,'Sebutkan judul lagu...');
+};
+window.onVoiceLevel=function(level){
+  document.documentElement.style.setProperty('--voice-level',String(Math.max(0,Math.min(1,level||0))));
+};
+window.onVoicePartial=function(target,text){
+  const inp=voiceInput(target); inp.value=text;
+  if(target==='panel') syncPanelClearBtn(); else { syncClearBtn(); if(category && text!==category){category='';renderModes();} }
+  $('voiceStatusText').textContent='“'+text+'”';
+};
+window.onVoiceResult=function(target,text){
+  const inp=voiceInput(target); inp.value=text;
+  if(target==='panel') syncPanelClearBtn(); else syncClearBtn();
+  endVoice(target);
+  if(target==='panel') panelSearch(); else doSearch();
+};
+window.onVoiceError=function(target,msg){
+  endVoice(target);
+  toast(msg||'Pencarian suara gagal. Ketik judul lagunya manual ya.');
+};
+$('micSearch').onclick=e=>{e.preventDefault();e.stopPropagation();startVoice('home');};
+$('micPanelSearch').onclick=e=>{e.preventDefault();e.stopPropagation();startVoice('panel');};
 syncPanelClearBtn();
 function showUi(){
   $('stage').classList.remove('hide-ui');
@@ -994,7 +1052,7 @@ document.addEventListener('keydown',armBacksound);
 
 /* ---------- Pengaturan, izin, QR ---------- */
 const PERMS = [
-  {key:'mic', name:'Mikrofon', desc:'Mendengar nyanyian untuk penilaian otomatis. Suara diproses di perangkat ini saja, tidak diunggah.',
+  {key:'mic', name:'Mikrofon', desc:'Mendengar nyanyian untuk penilaian otomatis dan pencarian lagu dengan suara. Penilaian diproses di perangkat ini saja; pencarian suara memakai layanan pengenalan suara perangkat.',
    icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
   {key:'files', name:'File lagu', desc:'Memilih file MP3/MP4 dari perangkat untuk Mode File Saya. Hanya file yang kamu pilih.',
    icon:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'},
