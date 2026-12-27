@@ -35,7 +35,7 @@
     </div>
     <button class="ghost-btn" id="backsoundBtn" type="button" aria-pressed="true">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" stroke-linecap="round"/></svg>
-      <span id="backsoundLabel">Backsound nyala</span>
+      <span id="backsoundLabel">Backsound: Kemesraan</span>
     </button>
     <button class="ghost-btn" id="settingsBtn" type="button">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
@@ -88,9 +88,11 @@
 <div class="stage" id="stage" hidden tabindex="-1">
   <div class="stage-media" id="stageMedia"></div>
   <div class="tap-layer" id="tapLayer" aria-hidden="true"></div>
+  <div class="seek-hint" id="seekHint" hidden></div>
   <div class="stage-top" id="stageTop">
     <div class="stage-title"><small id="stageSource">YouTube</small><b id="stageTitle">—</b></div>
     <div class="indicators stage-ind">
+      <span class="ind" id="stageQuality" hidden></span>
       <span class="ind" id="stageClock">--:--</span>
       <span class="ind" id="stageNet">—</span>
       <span class="ind" id="stageBattery">—</span>
@@ -118,21 +120,12 @@
     <span class="time-label time-total" id="timeTotal">/ 0:00</span>
   </div>
   <div class="next-marquee" id="nextMarquee">
-    <span class="next-label">Selanjutnya</span>
+    <span class="next-label"><i class="next-dot"></i>SELANJUTNYA</span>
     <div class="marquee-track"><span id="marqueeText">Antrean kosong, pilih lagu berikutnya.</span></div>
   </div>
   <div class="stage-controls" id="stageControls">
     <button class="ctl" id="ctlBack" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg><span>Kembali</span>
-    </button>
-    <button class="ctl main" id="ctlPlayPause" type="button">
-      <svg id="ctlPlayIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg><span id="ctlPlayLabel">Jeda</span>
-    </button>
-    <button class="ctl" id="ctlBack10" type="button" aria-label="Mundur 10 detik">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9l5 4"/><path d="M18 5l-5 4 5 4" transform="translate(0 3)"/><text x="12" y="22" text-anchor="middle" font-size="6.5" fill="currentColor" stroke="none" font-weight="700">10</text></svg><span>-10 dtk</span>
-    </button>
-    <button class="ctl" id="ctlFwd10" type="button" aria-label="Maju 10 detik">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 5 5 4-5 4"/><path d="m6 5 5 4-5 4" transform="translate(0 3)"/><text x="12" y="22" text-anchor="middle" font-size="6.5" fill="currentColor" stroke="none" font-weight="700">10</text></svg><span>+10 dtk</span>
     </button>
     <div class="speed-wrap">
     <button class="ctl ctl-speed" id="ctlSpeed" type="button" aria-label="Kecepatan putar" aria-haspopup="true">
@@ -144,20 +137,24 @@
       <button type="button" data-speed="1.25">1,25x</button>
       <button type="button" data-speed="1.5">1,5x</button>
     </div>
-    </div>
-    <button class="ctl" id="ctlSkip" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg><span>Lewati</span>
+    <button class="ctl main" id="ctlPlayPause" type="button">
+      <svg id="ctlPlayIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg><span id="ctlPlayLabel">Jeda</span>
     </button>
+    </div>
     <button class="ctl next" id="ctlNext" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg><span>Selanjutnya</span>
     </button>
-    <button class="ctl" id="ctlSearchPanel" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><span>Cari Lagu</span>
+    <div class="speed-wrap">
+    <button class="ctl ctl-quality" id="ctlQuality" type="button" aria-label="Kualitas video" aria-haspopup="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 5 2.5-5 2.5z" fill="currentColor" stroke="none"/></svg><span id="ctlQualityLabel">Otomatis</span>
     </button>
-    <button class="ctl" id="ctlQueue" type="button">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Antrean</span>
-    </button>
-    <label class="ctl vol">
+    <div class="speed-menu" id="qualityMenu" hidden role="menu" aria-label="Pilih kualitas video">
+      <button type="button" data-quality-menu="auto">Otomatis</button>
+      <button type="button" data-quality-menu="hd">Kualitas HD</button>
+      <button type="button" data-quality-menu="hemat">Hemat</button>
+    </div>
+    </div>
+    <label class="ctl vol" hidden>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" stroke-linecap="round"/></svg>
       <input id="ctlVolume" type="range" min="0" max="100" value="80" aria-label="Volume">
     </label>
@@ -254,17 +251,28 @@
       </div>
       <p class="fineprint">DTV: fokus remote sangat jelas, teks dan tombol lebih besar untuk jarak sofa. Android: mode HP/tablet sentuh. Navigasi remote tetap bekerja di semua mode.</p>
     </div>
+    <div class="qr-section" id="qualitySection">
+      <p class="label">Kualitas video</p>
+      <h3>Video YouTube mau HD atau hemat?</h3>
+      <div class="device-modes" role="radiogroup" aria-label="Kualitas video YouTube">
+        <button class="device-mode" data-video-quality="auto" type="button">Otomatis</button>
+        <button class="device-mode" data-video-quality="hd" type="button">Kualitas HD</button>
+        <button class="device-mode" data-video-quality="hemat" type="button">Hemat</button>
+      </div>
+      <p class="fineprint" id="qualityStatus">Otomatis mengikuti koneksi.</p>
+      <p class="fineprint">Kualitas HD mengutamakan 1080p, minimal 720p bila tersedia. Hemat memakai 480p/360p agar ringan. YouTube tetap menentukan kualitas akhir mengikuti koneksi dan video.</p>
+    </div>
     <div class="qr-section" id="backsoundSection">
       <p class="label">Backsound beranda</p>
       <h3>Piano akustik hangat</h3>
-      <p class="fineprint">Aransemen piano sintesis lokal KaraokeKu bernuansa lagu Indonesia keluarga, berganti-ganti. Bukan rekaman atau lirik lagu aslinya. Bunyi kecil di beranda, berhenti saat lagu karaoke diputar agar penilaian bersih.</p>
+      <p class="fineprint">Piano lembut dan simpel, langsung memainkan melodi reff lagu Indonesia keluarga, berganti-ganti. Bukan rekaman atau lirik lagu aslinya. Bunyi kecil di beranda, berhenti saat lagu karaoke diputar agar penilaian bersih.</p>
       <p class="fineprint" id="backsoundNow"></p>
       <div class="backsound-list" id="backsoundList"></div>
       <button class="cream-btn" id="backsoundToggle" type="button" style="margin-top:10px">Matikan backsound</button>
     </div>
     <div class="qr-section" id="updateSection">
       <p class="label">Pembaruan aplikasi</p>
-      <h3 id="updateVersionLabel">KaraokeKu 0.1.4</h3>
+      <h3 id="updateVersionLabel">KaraokeKu 0.1.5</h3>
       <p class="fineprint" id="updateStatus">Update dicek otomatis setiap aplikasi dibuka.</p>
       <button class="cream-btn" id="checkUpdateBtn" type="button" style="margin-top:10px">Cek Update</button>
     </div>
