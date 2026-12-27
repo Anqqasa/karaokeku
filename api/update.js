@@ -5,20 +5,32 @@ module.exports = (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({
-    versionCode: 8,
-    versionName: '0.1.7',
-    notes: 'Diperbaiki:\n' +
-      '• Tombol Jeda/Putar sekarang selalu berganti mengikuti keadaan lagu, termasuk lagu berikutnya dan perintah dari remote.\n' +
-      '• Lagu berjalan tombolnya Jeda, lagu dijeda tombolnya Putar, berubah seketika saat diketuk.\n' +
-      '• Catatan update tampil normal dan tombol Unduh & Pasang tidak macet.',
+    versionCode: 9,
+    versionName: '0.1.8',
+    notes: 'Baru:\n' +
+      '• Website remote bisa memindai QR dengan kamera HP.\n' +
+      '• Kode ruangan tampil besar di Pengaturan > Remote beserta QR-nya.\n' +
+      'Diperbaiki:\n' +
+      '• Lagu yang dimasukkan ke antrean tidak hilang lagi, dari layar utama maupun remote.\n' +
+      '• Panel antrean tidak cepat tertutup sendiri.\n' +
+      'Tampilan:\n' +
+      '• Panel antrean, judul pemutar, dan pemberitahuan dibuat clean dan tidak tumpang tindih.\n' +
+      '• Area video dibuat sebersih mungkin dari elemen bawaan YouTube.',
     notesGrouped: [
+      { title: 'Baru', items: [
+        'Website remote bisa memindai QR dengan kamera HP.',
+        'Kode ruangan tampil besar di Pengaturan > Remote beserta QR-nya.'
+      ]},
       { title: 'Diperbaiki', items: [
-        'Tombol Jeda/Putar sekarang selalu berganti mengikuti keadaan lagu, termasuk lagu berikutnya dan perintah dari remote.',
-        'Lagu berjalan tombolnya Jeda, lagu dijeda tombolnya Putar, berubah seketika saat diketuk.',
-        'Catatan update tampil normal dan tombol Unduh & Pasang tidak macet.'
+        'Lagu yang dimasukkan ke antrean tidak hilang lagi, dari layar utama maupun remote.',
+        'Panel antrean tidak cepat tertutup sendiri.'
+      ]},
+      { title: 'Tampilan', items: [
+        'Panel antrean, judul pemutar, dan pemberitahuan dibuat clean dan tidak tumpang tindih.',
+        'Area video dibuat sebersih mungkin dari elemen bawaan YouTube.'
       ]}
     ],
     apkUrl: 'https://karaokeku-delta.vercel.app/api/apk',
-    sha256: '6eac3aa5ebd712d5ed2073973b7cc5df6da8f043eaf5a5c10b53507bc7b6dd5a'
+    sha256: 'f3b2a6d71042fe470df8ef01219de2cec0db72039f3d2ad8f8c50132e6cc0960'
   });
 };

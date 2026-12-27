@@ -27,7 +27,15 @@
 
   <section class="join" id="joinBox" hidden>
     <h2>Masuk ruangan</h2>
-    <p>Buka KaraokeKu di tablet atau TV, lalu pindai QR di Pengaturan, atau ketik kode ruangannya di sini.</p>
+    <p class="join-steps">Di aplikasi KaraokeKu pada tablet/TV, buka <b>Pengaturan &gt; Remote</b>. Di sana ada kode ruangan dan QR besarnya.</p>
+    <button id="scanBtn" type="button" class="primary scan-btn">Pindai QR</button>
+    <div class="scan-box" id="scanBox" hidden>
+      <video id="scanVideo" playsinline muted></video>
+      <div class="scan-frame" aria-hidden="true"></div>
+      <button id="scanStop" type="button">Berhenti memindai</button>
+    </div>
+    <p class="hint" id="scanStatus" role="status"></p>
+    <p class="join-or">atau ketik kode ruangannya</p>
     <form id="joinForm">
       <input id="joinInput" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="Kode ruangan, mis. K7P2QX">
       <button type="submit">Masuk</button>
@@ -63,6 +71,12 @@
   </div>
   <p class="toast" id="toast" hidden></p>
 </main>
+<script>
+/* Pustaka pembaca QR lokal (jsQR, Apache-2.0) dimuat dari dua potongan berkas. */
+window.__jsqrReady = Promise.all([0,1].map(function(i){
+  return fetch('assets/jsqr-part'+i+'.txt').then(function(r){ return r.text(); });
+})).then(function(parts){ (0,eval)(parts.join('')); }).catch(function(){});
+</script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -171,7 +171,7 @@
   </button>
   <aside class="side-panel queue-panel" id="queuePanel" aria-hidden="true">
     <div class="panel-head">
-      <p class="label">Antrean · Selanjutnya <span id="panelQueueCount"></span></p>
+      <p class="label">Antrean <span id="panelQueueCount"></span></p>
       <button class="panel-close" id="closeQueuePanel" type="button" aria-label="Tutup panel antrean">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
       </button>
@@ -274,9 +274,11 @@
     <div class="qr-section" id="qrSection">
       <p class="label">Remote</p>
       <h3>Pilih lagu dari HP</h3>
+      <p class="fineprint" style="text-align:center;margin:0">Kode ruangan layar ini</p>
+      <p class="room-code-big" id="roomCodeBig">—</p>
       <div class="qr-box" id="qrBox"></div>
       <p class="qr-url" id="qrUrl"></p>
-      <p class="fineprint">Kode ruangan: <b id="roomCodeText">—</b>. Scan QR ini di HP, lalu cari lagu dari HP. Antreannya langsung masuk ke layar ini.</p>
+      <p class="fineprint">Pindai QR ini dengan kamera HP, atau buka website remote lalu ketik kode <b id="roomCodeText">—</b>. Cari lagu dari HP, antreannya langsung masuk ke layar ini.</p>
     </div>
 
     <div class="qr-section" id="izinSection">

@@ -32,17 +32,16 @@ function emptyState(code) {
     command: null, hostSeenAt: 0, updatedAt: Date.now() };
 }
 async function readState(code) {
-  try {
-    const r = await get('rooms/' + code + '.json', { access: 'private' });
-    if (!r || !r.stream) return emptyState(code);
-    const text = await new Response(r.stream).text();
-    const s = JSON.parse(text);
-    s.queue = cleanQueue(s.queue);
-    s.nowPlaying = s.nowPlaying ? cleanItem(s.nowPlaying) : null;
-    return s;
-  } catch (e) {
-    return emptyState(code);
-  }
+  // Gagal membaca TIDAK boleh dianggap ruangan kosong: menulis keadaan
+  // kosong akan menghapus antrean yang sebenarnya ada. Lempar error
+  // supaya handler menjawab 502 tanpa menulis apa pun.
+  const r = await get('rooms/' + code + '.json', { access: 'private', useCache: false });
+  if (!r || !r.stream) return emptyState(code);
+  const text = await new Response(r.stream).text();
+  const s = JSON.parse(text);
+  s.queue = cleanQueue(s.queue);
+  s.nowPlaying = s.nowPlaying ? cleanItem(s.nowPlaying) : null;
+  return s;
 }
 async function writeState(state) {
   state.version = (state.version || 0) + 1;
@@ -86,21 +85,41 @@ module.exports = async (req, res) => {
     const state = await readState(code);
 
     if (action === 'hostSync') {
-      // Layar utama mengirim keadaan antreannya bila berubah lokal;
-      // bila versi server lebih baru dari yang diketahui layar utama
-      // (remote mengubah antrean), server menang dan dikirim balik.
+      // Penggabungan antrean: lagu yang ditambah layar utama maupun
+      // remote sama-sama bertahan, tidak saling menimpa. Penghapusan
+      // dari kedua sisi dihormati lewat basis antrean terakhir.
       const base = Number(body.baseVersion || 0);
       const localChanged = !!body.localChanged;
-      if (localChanged && base >= state.version) {
-        state.queue = cleanQueue(body.queue);
+      const before = JSON.stringify([state.queue, state.nowPlaying, state.playing, state.command]);
+      if (localChanged) {
+        const incoming = cleanQueue(body.queue);
+        if (base >= state.version && !Array.isArray(body.baseUids)) {
+          state.queue = incoming;
+        } else if (base >= state.version) {
+          state.queue = incoming;
+        } else {
+          const baseUids = Array.isArray(body.baseUids) ? body.baseUids.map(String) : [];
+          const serverUids = state.queue.map(q => q.uid);
+          const incomingUids = incoming.map(q => q.uid);
+          const remoteDeleted = baseUids.filter(u => !serverUids.includes(u));
+          const localDeleted = baseUids.filter(u => !incomingUids.includes(u));
+          const merged = state.queue.filter(q => !localDeleted.includes(q.uid));
+          incoming.forEach(q => {
+            if (!serverUids.includes(q.uid) && !remoteDeleted.includes(q.uid)) merged.push(q);
+          });
+          state.queue = cleanQueue(merged);
+        }
       }
       state.nowPlaying = body.nowPlaying ? cleanItem(body.nowPlaying) : null;
       state.playing = !!body.playing;
-      state.hostSeenAt = Date.now();
       if (body.ackCommandId && state.command && state.command.id === body.ackCommandId) {
         state.command = null;
       }
-      await writeState(state);
+      const changed = JSON.stringify([state.queue, state.nowPlaying, state.playing, state.command]) !== before;
+      if (changed || Date.now() - (state.hostSeenAt || 0) > 10000) {
+        state.hostSeenAt = Date.now();
+        await writeState(state);
+      }
       res.status(200).json(publicState(state));
       return;
     }

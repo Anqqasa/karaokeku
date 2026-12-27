@@ -59,13 +59,87 @@ function showRemote(){
   $('roomCode').textContent = room || '—';
   if(room){ localStorage.setItem('kk-room', room); refresh(); }
 }
-$('joinForm').onsubmit = e=>{
-  e.preventDefault();
-  room = $('joinInput').value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
-  if(room.length < 4){ toast('Kode ruangan minimal 4 huruf/angka.'); return; }
+function joinRoom(code){
+  room = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+  if(room.length < 4){ toast('Kode ruangan minimal 4 huruf/angka.'); return false; }
   history.replaceState(null,'','?remote=1&room='+room);
   showRemote();
+  toast('Masuk ruangan ' + room + '.');
+  return true;
+}
+$('joinForm').onsubmit = e=>{
+  e.preventDefault();
+  joinRoom($('joinInput').value);
 };
+/* Pindai QR dengan kamera HP: BarcodeDetector bila ada,
+   cadangan pustaka jsQR lokal (assets/jsqr.js). */
+let scanStream = null, scanRaf = 0;
+function parseRoomFromQr(text){
+  const t = String(text || '').trim();
+  try{
+    const u = new URL(t);
+    const r = u.searchParams.get('room');
+    if(r) return r;
+  }catch(e){}
+  const m = t.toUpperCase().match(/[A-Z0-9]{4,8}/);
+  return m ? m[0] : '';
+}
+function stopScan(){
+  cancelAnimationFrame(scanRaf);
+  if(scanStream){ scanStream.getTracks().forEach(tr=>tr.stop()); scanStream = null; }
+  $('scanBox').hidden = true;
+  $('scanBtn').hidden = false;
+}
+async function startScan(){
+  const status = $('scanStatus');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    status.textContent = 'Kamera tidak tersedia di browser ini. Ketik kode ruangannya saja di bawah.';
+    return;
+  }
+  try{
+    scanStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } }, audio: false });
+  }catch(e){
+    status.textContent = 'Izin kamera ditolak atau kamera tidak bisa dibuka. Ketik kode ruangannya saja di bawah.';
+    return;
+  }
+  const video = $('scanVideo');
+  video.srcObject = scanStream;
+  $('scanBox').hidden = false;
+  $('scanBtn').hidden = true;
+  status.textContent = 'Arahkan kamera ke QR di Pengaturan > Remote pada aplikasi KaraokeKu.';
+  try{ await video.play(); }catch(e){}
+  if(!('BarcodeDetector' in window) && window.__jsqrReady) await window.__jsqrReady;
+  const detector = ('BarcodeDetector' in window)
+    ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const tick = async ()=>{
+    if(!scanStream) return;
+    let text = '';
+    try{
+      if(detector){
+        const codes = await detector.detect(video);
+        if(codes && codes.length) text = codes[0].rawValue || '';
+      } else if(window.jsQR && video.videoWidth){
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const found = window.jsQR(img.data, img.width, img.height);
+        if(found) text = found.data || '';
+      }
+    }catch(e){}
+    if(text){
+      const code = parseRoomFromQr(text);
+      if(code){ stopScan(); status.textContent = ''; joinRoom(code); return; }
+      status.textContent = 'QR terbaca, tetapi bukan QR ruangan KaraokeKu. Coba QR di Pengaturan > Remote.';
+    }
+    scanRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+$('scanBtn').onclick = startScan;
+$('scanStop').onclick = ()=>{ stopScan(); $('scanStatus').textContent = ''; };
 $('searchForm').onsubmit = async e=>{
   e.preventDefault();
   const q = $('searchInput').value.trim();

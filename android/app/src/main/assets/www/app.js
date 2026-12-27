@@ -9,8 +9,8 @@ const REMOTE_BASE = 'https://karaokeku-delta.vercel.app/?remote=1&room=';
 const ROOM_API = 'https://karaokeku-delta.vercel.app/api/room';
 const SEARCH_API = 'https://karaokeku-delta.vercel.app/api/search?q=';
 const UPDATE_API = 'https://karaokeku-delta.vercel.app/api/update';
-const APP_VERSION_CODE = 8;
-const APP_VERSION_NAME = '0.1.7';
+const APP_VERSION_CODE = 9;
+const APP_VERSION_NAME = '0.1.8';
 let pendingUpdate = null;
 let searchState = {status:'idle', query:'', items:[], error:''};
 
@@ -44,7 +44,14 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function ensureUid(it){ if(it && !it.uid) it.uid=Date.now().toString(36)+Math.random().toString(36).slice(2,8); return it; }
 queue.forEach(ensureUid);
 let roomDirty=true;
-function save(){ queue.forEach(ensureUid); roomDirty=true; localStorage.setItem('kk-queue',JSON.stringify(queue));localStorage.setItem('kk-files',JSON.stringify(files));localStorage.setItem('kk-mode',mode);}
+let queueRev=0, lastSyncedUids=null;
+const deletedUids=new Set();
+let prevQueueUids=queue.map(q=>q.uid);
+function save(){ queue.forEach(ensureUid); roomDirty=true; queueRev++;
+  const uids=queue.map(q=>q.uid);
+  prevQueueUids.forEach(u=>{ if(!uids.includes(u)) deletedUids.add(u); });
+  uids.forEach(u=>deletedUids.delete(u));
+  prevQueueUids=uids; localStorage.setItem('kk-queue',JSON.stringify(queue));localStorage.setItem('kk-files',JSON.stringify(files));localStorage.setItem('kk-mode',mode);}
 function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4200);}
 /* Fokus remote: cincin hanya di DTV atau setelah tombol arah remote ditekan.
    Sentuh di Android bersih tanpa cincin/pembesaran fokus. */
@@ -469,8 +476,8 @@ function renderQueue(){
   $('stageQueueEmpty').hidden = queue.length>0;
   const html = queue.map((q,i)=>`
     <li class="qitem${i===0?' qitem-next':''}"><i>${i+1}</i>
-      <button class="qplay" data-qplay="${i}" type="button" title="Ketuk untuk langsung memutar lagu ini" aria-label="Putar sekarang: ${esc(q.title)}"><b>${esc(q.title)}${i===0?'<span class="next-tag">NEXT</span>':''}</b><span>${q.type==='youtube'?'YouTube':'File Saya'}${q.sub&&q.sub!=='YouTube'&&q.sub!=='File Saya'?' · '+esc(q.sub):''} · ketuk untuk memutar</span></button>
-      <span class="qactions">
+      <button class="qplay" data-qplay="${i}" type="button" title="Ketuk untuk langsung memutar lagu ini" aria-label="Putar sekarang: ${esc(q.title)}"><b>${esc(q.title)}</b><span>${q.type==='youtube'?'YouTube':'File Saya'}${q.sub&&q.sub!=='YouTube'&&q.sub!=='File Saya'?' · '+esc(q.sub):''}</span></button>
+      <span class="qactions">${i===0?'<span class="next-tag">NEXT</span>':''}
         <button data-qup="${i}" type="button" ${i===0?'disabled':''} title="Naikkan urutan (dahulukan)" aria-label="Naikkan urutan ${esc(q.title)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15 7-7 7 7"/></svg></button>
         <button data-qdown="${i}" type="button" ${i===queue.length-1?'disabled':''} title="Turunkan urutan" aria-label="Turunkan urutan ${esc(q.title)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></button>
         <button class="qremove" data-qremove="${i}" type="button" title="Hapus dari antrean" aria-label="Hapus ${esc(q.title)} dari antrean">✕</button>
@@ -494,6 +501,7 @@ function renderQueue(){
     ? (nowPlaying.type==='youtube'?'YouTube':'File Saya')+' · penilaian otomatis berjalan'
     : 'Pilih lagu untuk mulai menyanyi.';
   updateMarquee();
+  if($('stage').classList.contains('panel-open')) armPanelAutoHide();
 }
 /* Ketuk lagu di antrean: langsung lompat memutar lagu itu.
    Lagu yang dilompati tetap di antrean dengan urutan yang sama,
@@ -667,7 +675,12 @@ function playYouTube(item){
     if(token!==playToken) return;
     ytPlayer = new YT.Player('ytMount', {
       width:'100%', height:'100%', videoId:item.id,
-      playerVars:{controls:0, fs:0, rel:0, iv_load_policy:3, playsinline:1, autoplay:1, modestbranding:1},
+      /* Parameter resmi pemutar YouTube: kontrol, tombol layar penuh,
+         anotasi, dan video terkait dimatikan sejauh API mengizinkan.
+         Judul/channel, bagikan, dan kartu "Video lainnya" yang muncul
+         saat jeda/selesai adalah tampilan bawaan YouTube yang tidak
+         bisa dimatikan lewat parameter resmi. */
+      playerVars:{controls:0, fs:0, rel:0, iv_load_policy:3, playsinline:1, autoplay:1, modestbranding:1, disablekb:1},
       events:{
         onReady:e=>{ ytReady=true; applyVideoQuality(); startPlayback(); },
         onStateChange:e=>{
@@ -967,7 +980,7 @@ function armPanelAutoHide(){
     /* Sedang mengetik di pencarian panel: jangan hilang. */
     if(document.activeElement===$('panelSearchInput')){ armPanelAutoHide(); return; }
     setPanel(false); showUi();
-  }, 6000);
+  }, 12000);
 }
 function setPanel(open,side){
   side = side || 'right';
@@ -985,7 +998,7 @@ function setPanel(open,side){
   const el=$(id);
   ['pointerdown','keydown','input','wheel','touchmove'].forEach(ev=>
     el.addEventListener(ev, armPanelAutoHide, {passive:true}));
-  el.addEventListener('scroll', armPanelAutoHide, {passive:true});
+  el.addEventListener('scroll', armPanelAutoHide, {passive:true, capture:true});
 });
 if($('ctlSearchPanel')) $('ctlSearchPanel').onclick=()=>setPanel(true,'right');
 $('closePanel').onclick=()=>setPanel(false);
@@ -1003,7 +1016,7 @@ function panelSearch(){
       $('panelResults').innerHTML='<p class="fineprint">Tidak ketemu. Coba judul atau penyanyi lain.</p>';
       return;
     }
-    hideKeyboard();
+    hideKeyboard(); armPanelAutoHide();
     $('panelResults').innerHTML=panelItems.map((it,i)=>`
       <div class="panel-card" style="animation-delay:${Math.min(i,10)*45}ms">
         <img src="${esc(it.thumbnail)}" alt="" loading="lazy">
@@ -1555,6 +1568,7 @@ window.onPermissionsChanged = function(){ renderPerms(); };
 function renderQr(){
   const url = REMOTE_BASE + roomCode();
   const rc=$('roomCodeText'); if(rc) rc.textContent = roomCode();
+  const rb=$('roomCodeBig'); if(rb) rb.textContent = roomCode();
   $('qrUrl').textContent = url;
   try{
     const qr = qrcode(0,'M'); qr.addData(url); qr.make();
@@ -1814,27 +1828,63 @@ function roomItem(it){
   return {uid:it.uid, type:it.type, id:it.id||'', title:it.title, sub:it.sub||'',
     thumbnail:it.thumbnail||'', duration:it.duration||'', uri:it.uri||it.path||''};
 }
+/* Penggabungan antrean layar utama + remote: lagu yang ditambah dari
+   mana pun bertahan. Yang dihapus remote (ada di basis, hilang di
+   server) ikut hilang; yang dihapus lokal tidak hidup lagi. */
+function mergeQueue(local, server, baseUids, deleted){
+  const serverUids = server.map(q=>q.uid);
+  const localUids = local.map(q=>q.uid);
+  const remoteDeleted = (baseUids||[]).filter(u=>!serverUids.includes(u));
+  const merged = local.filter(q=>!remoteDeleted.includes(q.uid));
+  const remoteNew = server.filter(q=>!localUids.includes(q.uid) && !(deleted && deleted.has(q.uid)));
+  return { merged: merged.concat(remoteNew), remoteNew: remoteNew };
+}
 async function roomSync(){
   if(roomSyncBusy) return;
   roomSyncBusy = true;
+  const sentRev = queueRev, sentDirty = roomDirty;
+  const sentUids = queue.map(q=>q.uid);
+  let needResync = false;
   try{
     const r = await fetch(ROOM_API, {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({code:roomCode(), action:'hostSync', baseVersion:roomVersion,
-        localChanged:roomDirty, queue:queue.map(roomItem),
+        localChanged:sentDirty, baseUids:lastSyncedUids, queue:queue.map(roomItem),
         nowPlaying:roomItem(nowPlaying), playing:isPlaying(), ackCommandId:lastCommandId})});
     const d = await r.json().catch(()=>null);
     if(r.ok && d){
       const serverQueue = (d.queue||[]).map(q=>({uid:q.uid,type:q.type,id:q.id,title:q.title,sub:q.sub,thumbnail:q.thumbnail,duration:q.duration,path:q.uri||'',uri:q.uri||''}));
-      const localUids = queue.map(q=>q.uid).join(',');
       const serverUids = serverQueue.map(q=>q.uid).join(',');
-      if(!roomDirty && serverUids !== localUids){
-        queue = serverQueue;
-        localStorage.setItem('kk-queue', JSON.stringify(queue));
-        renderQueue();
-        toast('Antrean diperbarui dari remote.');
+      const localUids = queue.map(q=>q.uid).join(',');
+      const changedSinceSend = queueRev !== sentRev;
+      if(serverUids !== localUids){
+        if(!sentDirty && !changedSinceSend){
+          /* Benar-benar perubahan remote: adopsi apa adanya. */
+          queue = serverQueue;
+          prevQueueUids = queue.map(q=>q.uid);
+          localStorage.setItem('kk-queue', JSON.stringify(queue));
+          renderQueue();
+          toast('Antrean diperbarui dari remote.');
+          roomDirty = false;
+        } else {
+          /* Ada perubahan lokal yang belum terkirim: gabung, jangan timpa. */
+          const res = mergeQueue(queue, serverQueue, lastSyncedUids, deletedUids);
+          if(res.merged.map(q=>q.uid).join(',') !== localUids){
+            queue = res.merged;
+            prevQueueUids = queue.map(q=>q.uid);
+            localStorage.setItem('kk-queue', JSON.stringify(queue));
+            renderQueue();
+            if(res.remoteNew.length) toast('Lagu dari remote masuk antrean.');
+          }
+          roomDirty = queue.map(q=>q.uid).join(',') !== serverUids;
+          needResync = roomDirty;
+        }
+      } else {
+        roomDirty = changedSinceSend && queue.map(q=>q.uid).join(',') !== serverUids;
+        needResync = roomDirty;
+        if(!roomDirty) deletedUids.clear();
       }
+      lastSyncedUids = serverQueue.map(q=>q.uid);
       roomVersion = d.version || roomVersion;
-      roomDirty = false;
       if(d.command && d.command.id !== lastCommandId){
         lastCommandId = d.command.id;
         const cmd = d.command;
@@ -1848,15 +1898,17 @@ async function roomSync(){
           if(nowPlaying && scoringFor && Native && !scoreErrorMsg){ pendingPlayItem=it; Native.stopScoring('skip'); }
           else playNow(it);
         }
-        roomDirty = true;
+        roomDirty = true; needResync = true;
       }
     }
   }catch(e){ /* offline: antrean lokal tetap jalan */ }
   roomSyncBusy = false;
+  if(needResync) setTimeout(roomSync, 350);
 }
 setInterval(roomSync, 3000);
 
 /* ---------- Mulai ---------- */
+roomCode(); renderQr();
 renderModes();
 renderContent();
 renderQueue();

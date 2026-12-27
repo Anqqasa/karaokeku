@@ -524,3 +524,57 @@ body.mode-dtv .shelf-head h2{font-size:34px}
 html,body{touch-action:pan-x pan-y}
 body,body *:not(input):not(textarea){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text}
+
+/* ---------- Clean: panel antrean, judul pemutar, toast ---------- */
+/* Item antrean: kartu lega, judul maks 2 baris, tombol di baris sendiri */
+.queue-list{display:flex;flex-direction:column;gap:10px}
+.qitem{display:grid;grid-template-columns:26px minmax(0,1fr);grid-template-areas:"num main" ". actions";
+  column-gap:10px;row-gap:8px;align-items:start;padding:13px 14px;border:1px solid rgba(244,234,216,.14);
+  border-radius:14px;background:rgba(244,234,216,.045)}
+.qitem>i{grid-area:num;padding-top:2px;text-align:center}
+.qitem .qplay{grid-area:main;min-width:0;padding:0}
+.qplay b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  font-size:15px;line-height:1.4;font-weight:700;overflow-wrap:break-word}
+.qplay>span{display:block;margin-top:4px;font-size:12.5px;color:var(--sage-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qitem .qactions{grid-area:actions;display:flex;align-items:center;gap:6px;
+  background:none;border:0;padding:0;border-radius:0}
+.qitem .qactions button{width:38px;height:38px;border-radius:999px;
+  border:1.5px solid rgba(244,234,216,.35);background:rgba(244,234,216,.06)}
+.qitem .next-tag{margin:0 auto 0 0;padding:4px 10px}
+.qitem-next{background:rgba(232,106,44,.12);border-color:rgba(232,106,44,.45)}
+.side-panel{padding:18px 16px}
+.panel-head{margin-bottom:14px}
+.panel-head .label{margin:0;line-height:1.45}
+.queue-panel .fineprint{margin-top:12px}
+/* Judul pemutar: pill ringkas satu baris, tidak menimpa indikator/video */
+.stage-top{align-items:center;gap:12px;padding:14px 18px;
+  background:linear-gradient(rgba(6,20,16,.84),rgba(6,20,16,.35) 70%,transparent);padding-bottom:30px}
+.stage-title{flex:0 1 auto;min-width:0;max-width:min(540px,46vw);margin-right:auto;
+  background:rgba(10,34,28,.72);border:1px solid rgba(244,234,216,.18);
+  border-radius:16px;padding:8px 16px 9px}
+.stage-title small{font-size:9.5px;letter-spacing:.18em;color:var(--sage-2)}
+.stage-title b{display:block;font-size:17px;line-height:1.3;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;text-shadow:none}
+.stage-ind{flex:none;margin-left:auto;background:rgba(10,34,28,.62);
+  border:1px solid rgba(244,234,216,.14);border-radius:999px;padding:9px 14px}
+.score-chip{top:88px}
+@media(max-width:900px){
+  .stage-title{max-width:min(420px,44vw);padding:7px 13px 8px}
+  .stage-title b{font-size:15px}
+  .stage-ind{padding:8px 11px}
+  .score-chip{top:82px}
+}
+/* Toast: pill ringkas di atas tengah, jauh dari kontrol/progres/marquee */
+.toast{top:86px;bottom:auto;max-width:min(620px,78vw);padding:11px 20px;border-radius:999px;
+  font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;
+  border:1px solid rgba(14,42,35,.18);box-shadow:0 12px 32px rgba(0,0,0,.45);
+  animation:toastIn .28s cubic-bezier(.22,.9,.28,1) both}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(max-width:900px){.toast{top:80px;max-width:72vw}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+
+.room-code-big{font-family:'Fraunces',Georgia,serif;font-size:44px;font-weight:600;
+  letter-spacing:.22em;text-align:center;margin:2px 0 14px;color:var(--cream)}
+.qr-box canvas{width:min(264px,68vw);height:auto}
+@media(max-width:900px){.room-code-big{font-size:36px}}
