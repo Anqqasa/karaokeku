@@ -9,7 +9,7 @@ Dua mode saja (Mode TikTok dihapus atas keputusan Panji, 27 Desember 2026):
 
 ## APK Android (bentuk utama)
 
-Source di `android/` (package `com.anqqasa.karaokeku`, versi 0.1.2, minSdk 26, tanpa Google Play Services/Firebase). Cara pasang: unduh `KaraokeKu.apk`, buka di tablet/HP, izinkan pemasangan dari sumber ini bila diminta, lalu pasang. APK basic ditandatangani kunci debug KaraokeKu.
+Source di `android/` (package `com.anqqasa.karaokeku`, versi 0.1.3, minSdk 26, tanpa Google Play Services/Firebase). Cara pasang: unduh `KaraokeKu.apk`, buka di tablet/HP, izinkan pemasangan dari sumber ini bila diminta, lalu pasang. APK basic ditandatangani kunci debug KaraokeKu.
 
 Yang berjalan di APK:
 

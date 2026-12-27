@@ -8,8 +8,8 @@ const CATEGORIES = ['Dangdut','Koplo','Pop Indonesia','Nostalgia','Duet','Religi
 const REMOTE_URL = 'https://karaokeku-delta.vercel.app/?remote=1';
 const SEARCH_API = 'https://karaokeku-delta.vercel.app/api/search?q=';
 const UPDATE_API = 'https://karaokeku-delta.vercel.app/api/update';
-const APP_VERSION_CODE = 3;
-const APP_VERSION_NAME = '0.1.2';
+const APP_VERSION_CODE = 4;
+const APP_VERSION_NAME = '0.1.3';
 let pendingUpdate = null;
 let searchState = {status:'idle', query:'', items:[], error:''};
 
@@ -33,6 +33,25 @@ let toastTimer = null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function save(){localStorage.setItem('kk-queue',JSON.stringify(queue));localStorage.setItem('kk-files',JSON.stringify(files));localStorage.setItem('kk-mode',mode);}
 function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4200);}
+/* Fokus remote: cincin hanya di DTV atau setelah tombol arah remote ditekan.
+   Sentuh di Android bersih tanpa cincin/pembesaran fokus. */
+let remoteNav=false;
+function setRemoteNav(v){remoteNav=!!v;document.body.classList.toggle('remote-nav',remoteNav);}
+function isDtv(){return document.body.classList.contains('mode-dtv');}
+function focusForRemote(el){if(el && (isDtv()||remoteNav)) el.focus();}
+let lastInputTap=0;
+document.addEventListener('pointerdown',e=>{
+  setRemoteNav(false);
+  if(e.target && e.target.tagName==='INPUT' && e.target.type!=='range') lastInputTap=Date.now();
+},true);
+document.addEventListener('touchstart',()=>setRemoteNav(false),{capture:true,passive:true});
+/* Isi kolom secara programatis tanpa seleksi teks/penanda seleksi. */
+function setInputValue(input,value){
+  input.value=value;
+  try{input.setSelectionRange(value.length,value.length);}catch(e){}
+  if(document.activeElement===input) input.blur();
+  try{const s=window.getSelection&&window.getSelection();if(s)s.removeAllRanges();}catch(e){}
+}
 
 /* ---------- Indikator native ---------- */
 function refreshStatus(){
@@ -63,14 +82,14 @@ function renderModes(){
     if(category===b.dataset.cat){
       // Ketuk kategori aktif lagi = batalkan: kolom dikosongkan, hasil direset.
       category = '';
-      if($('searchInput').value===b.dataset.cat) $('searchInput').value = '';
+      if($('searchInput').value===b.dataset.cat) setInputValue($('searchInput'),'');
       searchState = {status:'idle', query:'', items:[], error:''};
-      syncClearBtn(); renderModes(); renderContent();
+      syncClearBtn(); renderModes(); renderContent(); hideKeyboard();
       return;
     }
     category = b.dataset.cat;
-    $('searchInput').value = category;
-    syncClearBtn(); renderModes(); renderContent();
+    setInputValue($('searchInput'),category);
+    syncClearBtn(); renderModes(); renderContent(); hideKeyboard();
     if(mode==='youtube') doSearch();
   });
 }
@@ -212,8 +231,33 @@ function serverSearch(q){
 }
 
 function hideKeyboard(){
-  try{ if(document.activeElement) document.activeElement.blur(); }catch(e){}
-  try{ if(Native && Native.hideKeyboard) Native.hideKeyboard(); }catch(e){}
+  const startedAt=Date.now();
+  const doHide=()=>{
+    // Jangan melawan pengguna yang baru saja mengetuk kolom pencarian.
+    if(lastInputTap>startedAt) return;
+    try{
+      document.querySelectorAll('input[type="search"],input[type="text"]').forEach(inp=>{
+        try{inp.setSelectionRange(inp.value.length,inp.value.length);}catch(e){}
+        if(document.activeElement===inp) inp.blur();
+      });
+      const a=document.activeElement;
+      if(a && a.tagName==='INPUT') a.blur();
+      const s=window.getSelection&&window.getSelection(); if(s) s.removeAllRanges();
+      // Fokus pindah ke wadah non-input agar keyboard tidak dipanggil lagi
+      // oleh penjaga fokus/render ulang. Di DTV/remote fokus dibiarkan.
+      if(!isDtv() && !remoteNav){
+        const target=(!$('stage').hidden ? $('stage') : $('mainScreen'));
+        if(target && document.activeElement!==target){
+          try{target.focus({preventScroll:true});}catch(e){target.focus();}
+        }
+      }
+    }catch(e){}
+    try{ if(Native && Native.hideKeyboard) Native.hideKeyboard(); }catch(e){}
+  };
+  doHide();
+  // Ulang setelah render selesai: render kategori/hasil bisa mengembalikan
+  // fokus ke kolom pencarian di WebView Android.
+  [60,180,400,800].forEach(ms=>setTimeout(doHide,ms));
 }
 function searchSongs(q){
   const primary = (Native && Native.searchYouTube) ? nativeSearch(q) : serverSearch(q);
@@ -236,13 +280,13 @@ function doSearch(){
     .then(d=>{
       if(searchState.query!==q) return;
       searchState = {status:'done', query:q, items:Array.isArray(d.items)?d.items:[], error:''};
-      renderContent();
+      renderContent(); hideKeyboard();
     })
     .catch(()=>{
       if(searchState.query!==q) return;
       searchState = {status:'error', query:q, items:[],
         error:'Tidak bisa mengambil hasil pencarian. Periksa koneksi internet lalu coba lagi.'};
-      renderContent();
+      renderContent(); hideKeyboard();
     });
 }
 $('searchBtn').onclick = doSearch;
@@ -257,12 +301,12 @@ $('searchInput').addEventListener('input', ()=>{
     renderModes();
   }
 });
-$('clearSearch').onclick = ()=>{
-  $('searchInput').value = '';
+$('clearSearch').onclick = e=>{ e.preventDefault(); e.stopPropagation();
+  setInputValue($('searchInput'),'');
   category = '';
   searchState = {status:'idle', query:'', items:[], error:''};
   syncClearBtn(); renderModes(); renderContent();
-  $('searchInput').focus();
+  hideKeyboard();
 };
 
 window.onYouTubeChosen = function(id){
@@ -299,8 +343,8 @@ function renderQueue(){
   $('queueEmpty').hidden = queue.length>0;
   $('stageQueueEmpty').hidden = queue.length>0;
   const html = queue.map((q,i)=>`
-    <li class="qitem"><i>${i+1}</i>
-      <div><b>${esc(q.title)}</b><span>${q.type==='youtube'?'YouTube':'File Saya'}${q.sub&&q.sub!=='YouTube'&&q.sub!=='File Saya'?' · '+esc(q.sub):''}</span></div>
+    <li class="qitem${i===0?' qitem-next':''}"><i>${i+1}</i>
+      <div><b>${esc(q.title)}${i===0?'<span class="next-tag">NEXT</span>':''}</b><span>${q.type==='youtube'?'YouTube':'File Saya'}${q.sub&&q.sub!=='YouTube'&&q.sub!=='File Saya'?' · '+esc(q.sub):''}</span></div>
       <button class="qremove" data-qremove="${i}" type="button">Hapus</button>
     </li>`).join('');
   $('queueList').innerHTML = html;
@@ -308,6 +352,7 @@ function renderQueue(){
   const pql=$('panelQueueList'); if(pql) pql.innerHTML = html;
   const pqe=$('panelQueueEmpty'); if(pqe) pqe.hidden = queue.length>0;
   const pqc=$('panelQueueCount'); if(pqc) pqc.textContent = queue.length ? '· '+queue.length+' lagu' : '';
+  const stb=$('queueTabBadge'); if(stb){ stb.hidden=!queue.length; stb.textContent=queue.length; }
   document.querySelectorAll('[data-qremove]').forEach(b=>b.onclick=()=>{
     queue.splice(+b.dataset.qremove,1); save(); renderQueue();
   });
@@ -336,7 +381,7 @@ function showStage(item){
   refreshStatus();
 }
 function hideStage(){
-  $('stage').classList.remove('panel-open');
+  $('stage').classList.remove('panel-open','panel-left','panel-right');
   fadeBacksound(true);
   stopPlayers();
   $('stage').hidden = true;
@@ -515,7 +560,7 @@ $('ctlBack').onclick = ()=>{
   scoringFor = null;
   hideStage();
 };
-$('ctlQueue').onclick = ()=>{ $('stageQueue').hidden = !$('stageQueue').hidden; showUi(); };
+$('ctlQueue').onclick = ()=>{ setPanel(!$('stage').classList.contains('panel-left'),'left'); };
 $('closeStageQueue').onclick = ()=>{ $('stageQueue').hidden = true; };
 $('stage').addEventListener('click', e=>{
   if(e.target.closest('.stage-controls') || e.target.closest('.song-progress') || e.target.closest('.side-panel') || e.target.closest('.stage-queue') || e.target.closest('.score-overlay')) return;
@@ -607,13 +652,21 @@ $('songProgress').addEventListener('pointermove',e=>{
 }));
 /* ---------- Panel kanan: cari lagu tanpa menghentikan lagu ---------- */
 let panelItems = [];
-function setPanel(open){
-  $('stage').classList.toggle('panel-open', open);
-  $('sidePanel').setAttribute('aria-hidden', open?'false':'true');
-  if(open){ showUi(); if(document.body.classList.contains('mode-dtv')) setTimeout(()=>$('panelSearchInput').focus(),350); }
+function setPanel(open,side){
+  side = side || 'right';
+  const st=$('stage');
+  st.classList.toggle('panel-open', !!open);
+  st.classList.toggle('panel-right', !!open && side==='right');
+  st.classList.toggle('panel-left', !!open && side==='left');
+  $('sidePanel').setAttribute('aria-hidden', open&&side==='right'?'false':'true');
+  $('queuePanel').setAttribute('aria-hidden', open&&side==='left'?'false':'true');
+  if(open) showUi();
 }
-$('ctlSearchPanel').onclick=()=>setPanel(true);
+$('ctlSearchPanel').onclick=()=>setPanel(true,'right');
 $('closePanel').onclick=()=>setPanel(false);
+$('sideTab').onclick=()=>setPanel(!$('stage').classList.contains('panel-right'),'right');
+$('queueTab').onclick=()=>setPanel(!$('stage').classList.contains('panel-left'),'left');
+$('closeQueuePanel').onclick=()=>setPanel(false);
 function panelSearch(){
   hideKeyboard();
   const q=$('panelSearchInput').value.trim();
@@ -625,6 +678,7 @@ function panelSearch(){
       $('panelResults').innerHTML='<p class="fineprint">Tidak ketemu. Coba judul atau penyanyi lain.</p>';
       return;
     }
+    hideKeyboard();
     $('panelResults').innerHTML=panelItems.map((it,i)=>`
       <div class="panel-card" style="animation-delay:${Math.min(i,10)*45}ms">
         <img src="${esc(it.thumbnail)}" alt="" loading="lazy">
@@ -654,6 +708,13 @@ function panelSearch(){
 }
 $('panelSearchBtn').onclick=panelSearch;
 $('panelSearchInput').addEventListener('keydown',e=>{ if(e.key==='Enter') panelSearch(); });
+function syncPanelClearBtn(){ const b=$('clearPanelSearch'); if(b) b.hidden = !$('panelSearchInput').value; }
+$('panelSearchInput').addEventListener('input',syncPanelClearBtn);
+$('clearPanelSearch').onclick=e=>{ e.preventDefault(); e.stopPropagation();
+  setInputValue($('panelSearchInput'),'');
+  syncPanelClearBtn(); hideKeyboard();
+};
+syncPanelClearBtn();
 function showUi(){
   $('stage').classList.remove('hide-ui');
   clearTimeout(uiTimer);
@@ -1037,13 +1098,13 @@ document.addEventListener('keydown',e=>{
   const typing=tag==='INPUT' && document.activeElement.type!=='range';
   const dirs={ArrowRight:'right',ArrowLeft:'left',ArrowDown:'down',ArrowUp:'up'};
   if(dirs[e.key] && !(typing && (e.key==='ArrowLeft'||e.key==='ArrowRight'))){
-    e.preventDefault();
+    e.preventDefault(); setRemoteNav(true);
     if(!$('stage').hidden) showUi();
     moveFocus(dirs[e.key]);
     return;
   }
   if(e.key==='Escape' || e.key==='BrowserBack' || e.key==='GoBack'){
-    e.preventDefault();
+    e.preventDefault(); setRemoteNav(true);
     if($('stage').classList.contains('panel-open')){ setPanel(false); $('ctlSearchPanel').focus(); }
     else if(!$('stageQueue').hidden){ $('stageQueue').hidden=true; $('ctlQueue').focus(); }
     else if(!$('permOverlay').hidden){ $('permOverlay').hidden=true; $('settingsBtn').focus(); }
@@ -1060,27 +1121,32 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='MediaFastForward'){ e.preventDefault(); seekBy(10); }
 });
 /* Fokus awal jelas + fokus panel/pengaturan */
-setTimeout(()=>{ const b=$('searchBtn'); if(b && $('stage').hidden) b.focus(); },350);
+setTimeout(()=>{ const b=$('searchBtn'); if(b && $('stage').hidden) focusForRemote(b); },350);
 document.addEventListener('focusin',e=>{ window._lastFocus=e.target; });
 setInterval(()=>{
+  if(!isDtv() && !remoteNav) return;
   const a=document.activeElement;
   if((!a || a===document.body) && document.visibilityState==='visible'){
     const els=focusables(); if(els.length) els[0].focus();
   }
 },1500);
 const _setPanel=setPanel;
-setPanel=function(open){
-  if(!open) hideKeyboard();
-  _setPanel(open);
+setPanel=function(open,side){
+  if(!open || side==='left') hideKeyboard();
+  _setPanel(open,side);
   setTimeout(()=>{
-    if(open && document.body.classList.contains('mode-dtv')) $('panelSearchInput').focus();
-    else if(!$('stage').hidden) $('ctlSearchPanel').focus();
+    if(open && side!=='left' && isDtv()) $('panelSearchInput').focus();
+    else if(open && side==='left') focusForRemote($('closeQueuePanel'));
+    else if(!$('stage').hidden) focusForRemote($('ctlSearchPanel'));
   },open?380:60);
 };
-$('ctlSearchPanel').onclick=()=>setPanel(true);
+$('ctlSearchPanel').onclick=()=>setPanel(true,'right');
 $('closePanel').onclick=()=>setPanel(false);
-$('settingsBtn').addEventListener('click',()=>setTimeout(()=>$('closePerm').focus(),80));
-$('closePerm').addEventListener('click',()=>setTimeout(()=>$('settingsBtn').focus(),80));
+$('sideTab').onclick=()=>setPanel(!$('stage').classList.contains('panel-right'),'right');
+$('queueTab').onclick=()=>setPanel(!$('stage').classList.contains('panel-left'),'left');
+$('closeQueuePanel').onclick=()=>setPanel(false);
+$('settingsBtn').addEventListener('click',()=>setTimeout(()=>focusForRemote($('closePerm')),80));
+$('closePerm').addEventListener('click',()=>setTimeout(()=>focusForRemote($('settingsBtn')),80));
 
 
 /* ---------- Mode perangkat: Otomatis / DTV / Android ---------- */
@@ -1094,6 +1160,10 @@ function applyDeviceMode(){
   const effective = deviceMode==='auto' ? (det.isTv?'dtv':'android') : deviceMode;
   document.body.classList.toggle('mode-dtv', effective==='dtv');
   document.body.classList.toggle('mode-android', effective==='android');
+  if(effective==='android' && !remoteNav){
+    const a=document.activeElement;
+    if(a && a.tagName==='INPUT'){ try{a.setSelectionRange(a.value.length,a.value.length);}catch(e){} }
+  }
   document.querySelectorAll('[data-device-mode]').forEach(b=>{
     b.classList.toggle('on', b.dataset.deviceMode===deviceMode);
     b.setAttribute('aria-checked', b.dataset.deviceMode===deviceMode?'true':'false');

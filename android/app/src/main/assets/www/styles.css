@@ -6,7 +6,9 @@
 html,body{margin:0;padding:0;height:100%}
 body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--green);color:var(--cream);font-size:16px;line-height:1.5;overflow:hidden}
 button{font-family:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+button:focus-visible,input:focus-visible{outline:none}
+/* Cincin fokus remote hanya untuk DTV / navigasi remote; sentuh Android bersih */
+body.mode-dtv button:focus-visible,body.mode-dtv input:focus-visible,body.remote-nav button:focus-visible,body.remote-nav input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .app{height:100dvh;display:flex;flex-direction:column;padding:0 20px}
 .indicators{display:flex;align-items:center;gap:16px;white-space:nowrap}
 .ind{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;color:#D8E2D4;font-variant-numeric:tabular-nums}
@@ -14,8 +16,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 .topbar{display:flex;align-items:center;gap:14px;padding:14px 0 10px}
 .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:23px;white-space:nowrap}
 .logo svg{color:var(--orange)}
-.searchbox{flex:1;display:flex;align-items:center;gap:10px;background:var(--green-2);border:1px solid #2A5546;border-radius:10px;padding:0 14px;color:var(--sage-2);min-width:0}
-.searchbox input{flex:1;background:none;border:0;color:var(--cream);font:600 16px 'Plus Jakarta Sans',sans-serif;padding:13px 0;min-width:0}
+.searchbox{position:relative;flex:1;display:flex;align-items:center;gap:10px;background:var(--green-2);border:1px solid #2A5546;border-radius:10px;padding:0 14px;color:var(--sage-2);min-width:0}
+.searchbox input{flex:1;background:none;border:0;color:var(--cream);font:600 16px 'Plus Jakarta Sans',sans-serif;padding:13px 38px 13px 0;min-width:0}
+/* Hapus X bawaan input search; hanya tombol X putih KaraokeKu yang tampil */
+input[type="search"]::-webkit-search-cancel-button,input[type="search"]::-webkit-search-decoration,input[type="search"]::-webkit-search-results-button,input[type="search"]::-webkit-search-results-decoration{-webkit-appearance:none;appearance:none;display:none}
+input[type="search"]::-ms-clear{display:none;width:0;height:0}
 .searchbox input::placeholder{color:var(--sage)}
 .searchbox input:focus{outline:none}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 0 14px;border-bottom:1px solid var(--line)}
@@ -23,7 +28,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 .mode b{display:flex;align-items:center;gap:9px;font-size:18px}
 .mode small{display:block;color:var(--sage);font-size:13px;margin-top:4px}
 .mode svg{color:var(--orange);flex:none}
-.mode.on{background:var(--cream);color:var(--ink);border-color:var(--cream);outline:3px solid var(--orange);outline-offset:2px}
+.mode.on{background:var(--cream);color:var(--ink);border-color:var(--cream)}
+body.mode-dtv .mode.on,body.remote-nav .mode.on{outline:3px solid var(--orange);outline-offset:2px}
 .mode.on small{color:#5C7163}
 .layout{flex:1;display:grid;grid-template-columns:170px 1fr 310px;gap:0;min-height:0}
 .label{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--sage);margin:0 0 10px;font-weight:700}
@@ -115,7 +121,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 .ctl{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;min-width:52px;padding:12px 16px;border-radius:999px;background:rgba(10,34,28,.94);color:var(--cream);border:2px solid rgba(244,234,216,.85);box-shadow:0 4px 16px rgba(0,0,0,.55),inset 0 1px 0 rgba(244,234,216,.18);font-weight:800;font-size:15px;letter-spacing:.01em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .08s,background .12s,color .12s}
 .ctl svg{flex:none}
 .ctl:active{transform:scale(.94);background:var(--cream);color:#0E2A23}
-.ctl:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+body.mode-dtv .ctl:focus-visible,body.remote-nav .ctl:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .ctl.main{background:var(--orange);color:#FFF7EA;border-color:#FFD9BE;padding:14px 28px;font-size:16px}
 .ctl.main:active{background:#FFF7EA;color:#B44A12}
 .ctl.next{background:var(--cream);color:#0E2A23;border-color:#FFF7EA;padding:14px 28px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.6),0 0 0 2px rgba(232,106,44,.55)}
@@ -177,18 +183,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 .result-main{min-width:0}
 @media (max-width:900px){.result-row{grid-template-columns:28px 96px minmax(0,1fr)}.result-row .thumb{width:96px;height:54px}.result-row .row-actions{grid-column:2/4}}
 
-.clear-search{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:50%;background:var(--green-3);color:var(--cream);cursor:pointer}
+.clear-search{position:absolute;right:10px;top:50%;transform:translateY(-50%);flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:50%;background:var(--green-3);color:#FFF7EA;cursor:pointer;z-index:2}
+.panel-search-wrap{position:relative;flex:1;min-width:0;display:flex}
+.panel-search-wrap input{width:100%;padding-right:44px!important}
+.panel-search-wrap .clear-search{right:9px}
 .clear-search[hidden]{display:none}
 
 /* Panel kanan kecil: video menyusut mulus, panel meluncur dari kanan */
-.stage-media{transition:width .45s cubic-bezier(.22,.9,.28,1)}
-.stage-top,.stage-controls,.song-progress,.next-marquee{transition:right .45s cubic-bezier(.22,.9,.28,1),opacity .35s}
-.stage.panel-open .stage-media{width:74%}
-.stage.panel-open .stage-top,.stage.panel-open .stage-controls,.stage.panel-open .song-progress,.stage.panel-open .next-marquee{right:26%}
-.stage.panel-open .score-overlay{right:26%}
-.score-overlay{transition:right .45s cubic-bezier(.22,.9,.28,1)}
+.stage-media{transition:width .45s cubic-bezier(.22,.9,.28,1),margin-left .45s cubic-bezier(.22,.9,.28,1)}
+.stage-top,.stage-controls,.song-progress,.next-marquee{transition:right .45s cubic-bezier(.22,.9,.28,1),left .45s cubic-bezier(.22,.9,.28,1),opacity .35s}
+.stage.panel-right .stage-media{width:74%}
+.stage.panel-right .stage-top,.stage.panel-right .stage-controls,.stage.panel-right .song-progress,.stage.panel-right .next-marquee{right:26%}
+.stage.panel-right .score-overlay{right:26%}
+.score-overlay{transition:right .45s cubic-bezier(.22,.9,.28,1),left .45s cubic-bezier(.22,.9,.28,1)}
 .side-panel{position:absolute;top:0;right:0;bottom:0;width:26%;min-width:270px;background:rgba(12,36,30,.98);border-left:1px solid var(--line);padding:16px;overflow-y:auto;overflow-x:hidden;z-index:7;transform:translateX(105%);transition:transform .45s cubic-bezier(.22,.9,.28,1);visibility:hidden}
-.stage.panel-open .side-panel{transform:translateX(0);visibility:visible}
+.stage.panel-right .side-panel:not(.queue-panel){transform:translateX(0);visibility:visible}
 .panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .panel-close{flex:none;width:48px;height:48px;border-radius:999px;background:rgba(244,234,216,.1);color:var(--cream);border:2px solid rgba(244,234,216,.7);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .08s,background .12s}
 .panel-close:active{transform:scale(.92);background:var(--cream);color:#0E2A23}
@@ -222,7 +231,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 
 /* Status memuat lagu + tombol ketuk bila autoplay terblokir */
 .loading-overlay{position:absolute;inset:0;right:0;display:flex;align-items:center;justify-content:center;background:rgba(6,20,16,.38);z-index:6;transition:right .45s cubic-bezier(.22,.9,.28,1)}
-.stage.panel-open .loading-overlay{right:26%}
+.stage.panel-right .loading-overlay{right:26%}
 .loading-card{display:flex;flex-direction:column;align-items:center;gap:16px;color:var(--cream);font-size:19px;text-shadow:0 2px 8px rgba(0,0,0,.8);animation:fadeUp .35s ease both}
 .loading-ring{width:52px;height:52px;border-radius:50%;border:5px solid rgba(244,234,216,.3);border-top-color:var(--orange);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -232,16 +241,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 
 /* Fokus remote TV: cincin oranye jelas dari jauh */
 button,input,.row,[tabindex]{transition:transform .16s ease,background-color .16s ease,box-shadow .16s ease}
-button:focus-visible,input:focus-visible,.row:focus-visible,[tabindex]:focus-visible{
+body.mode-dtv button:focus-visible,body.mode-dtv input:focus-visible,body.mode-dtv .row:focus-visible,body.mode-dtv [tabindex]:focus-visible,
+body.remote-nav button:focus-visible,body.remote-nav input:focus-visible,body.remote-nav .row:focus-visible,body.remote-nav [tabindex]:focus-visible{
   outline:5px solid var(--orange);outline-offset:3px;
   box-shadow:0 0 0 9px rgba(232,106,44,.45),0 10px 28px rgba(0,0,0,.55);
   transform:scale(1.06);filter:brightness(1.22);position:relative;z-index:3}
-.cat:focus-visible,.mode:focus-visible{outline:5px solid var(--orange);outline-offset:2px}
-.ctl:focus-visible{background:#1D5546;color:#FFF7EA}
-.ctl.next:focus-visible{background:#FFF3DF;color:#0E2A23}
-.panel-card button:focus-visible,.result-row button:focus-visible{transform:scale(1.1)}
+body.mode-dtv .cat:focus-visible,body.mode-dtv .mode:focus-visible,body.remote-nav .cat:focus-visible,body.remote-nav .mode:focus-visible{outline:5px solid var(--orange);outline-offset:2px}
+body.mode-dtv .ctl:focus-visible,body.remote-nav .ctl:focus-visible{background:#1D5546;color:#FFF7EA}
+body.mode-dtv .ctl.next:focus-visible,body.remote-nav .ctl.next:focus-visible{background:#FFF3DF;color:#0E2A23}
+body.mode-dtv .panel-card button:focus-visible,body.mode-dtv .result-row button:focus-visible,body.remote-nav .panel-card button:focus-visible,body.remote-nav .result-row button:focus-visible{transform:scale(1.1)}
+/* Mode Android sentuh: tanpa cincin/pembesaran fokus sama sekali */
+body.mode-android:not(.remote-nav) button:focus-visible,body.mode-android:not(.remote-nav) input:focus-visible,body.mode-android:not(.remote-nav) .row:focus-visible,body.mode-android:not(.remote-nav) [tabindex]:focus-visible{outline:none;box-shadow:none;transform:none;filter:none}
 @media (prefers-reduced-motion:reduce){
-  button:focus-visible,input:focus-visible,.row:focus-visible,[tabindex]:focus-visible{transform:none}
+  body.mode-dtv button:focus-visible,body.mode-dtv input:focus-visible,body.mode-dtv .row:focus-visible,body.mode-dtv [tabindex]:focus-visible,body.remote-nav button:focus-visible,body.remote-nav input:focus-visible,body.remote-nav .row:focus-visible,body.remote-nav [tabindex]:focus-visible{transform:none}
 }
 
 /* Pilihan perangkat: Otomatis / DTV / Android */
@@ -264,12 +276,55 @@ body.mode-dtv button:focus-visible,body.mode-dtv input:focus-visible{
 /* HP mendatar kecil: panel dan kontrol tetap muat */
 @media (max-width:900px){
   .side-panel{width:40%;min-width:0;padding:12px}
-  .stage.panel-open .stage-media{width:60%}
-  .stage.panel-open .stage-top,.stage.panel-open .stage-controls,.stage.panel-open .song-progress,.stage.panel-open .next-marquee,.stage.panel-open .score-overlay,.stage.panel-open .loading-overlay{right:40%}
+  .stage.panel-right .stage-media{width:60%}
+  .stage.panel-right .stage-top,.stage.panel-right .stage-controls,.stage.panel-right .song-progress,.stage.panel-right .next-marquee,.stage.panel-right .score-overlay,.stage.panel-right .loading-overlay{right:40%}
   .panel-card img{width:72px;height:42px}
   .panel-card-actions{flex-wrap:wrap}
   .ctl{min-height:48px;padding:10px 13px;font-size:13px;gap:6px}
   .ctl.main,.ctl.next{padding:12px 18px;font-size:14px}
   .ctl.vol input{width:64px}
   .stage-title b{font-size:20px}
+}
+
+body.mode-dtv .clear-search:focus-visible,body.remote-nav .clear-search:focus-visible{transform:translateY(-50%) scale(1.12)}
+
+body.mode-dtv .mode:focus-visible,body.remote-nav .mode:focus-visible,body.mode-dtv .cat:focus-visible,body.remote-nav .cat:focus-visible{transform:scale(1.02)}
+#mainScreen:focus,#stage:focus{outline:none}
+
+/* Tab samping Cari Lagu: selalu tersedia di tepi kanan panggung,
+   di atas video/nilai/kontrol, tidak menggeser tata letak */
+.side-tab{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:12;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  padding:18px 10px;border:2px solid #FFF7EA;border-right:0;border-radius:16px 0 0 16px;
+  background:var(--orange);color:#FFF7EA;font-weight:800;font-size:15px;cursor:pointer;
+  box-shadow:-6px 6px 22px rgba(0,0,0,.55);transition:right .45s cubic-bezier(.22,.9,.28,1),background .15s;
+  -webkit-tap-highlight-color:transparent}
+.side-tab:active{background:#C8541D}
+.side-tab-label{writing-mode:vertical-rl;letter-spacing:.06em}
+.side-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;
+  padding:0 6px;border-radius:999px;background:#FFF7EA;color:#B44A12;font-size:13px;font-weight:800}
+.stage.panel-right .side-tab:not(.side-tab-left){right:26%}
+body.mode-dtv .side-tab:focus-visible,body.remote-nav .side-tab:focus-visible{transform:translateY(-50%) scale(1.07)}
+.panel-queue .queue-list{max-height:40vh;overflow-y:auto;overflow-x:hidden;padding-right:2px}
+.qitem-next{background:rgba(232,106,44,.14);border-radius:10px;padding-left:8px;padding-right:8px}
+.next-tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--orange);
+  color:#FFF7EA;font-size:10.5px;font-weight:800;letter-spacing:.08em;vertical-align:2px}
+@media (max-width:900px){.stage.panel-right .side-tab:not(.side-tab-left){right:40%}.side-tab{padding:14px 8px;font-size:13px}}
+@media (prefers-reduced-motion:reduce){.side-tab{transition:none}}
+
+/* Desain final: kiri antrean, kanan pencarian, dibuka satu-satu */
+.side-tab-left{left:0;right:auto;border:2px solid #FFF7EA;border-left:0;border-radius:0 16px 16px 0;
+  box-shadow:6px 6px 22px rgba(0,0,0,.55);transition:left .45s cubic-bezier(.22,.9,.28,1),background .15s}
+.stage.panel-left .side-tab-left{left:26%}
+.queue-panel{left:0;right:auto;border-left:0;border-right:1px solid var(--line);transform:translateX(-105%)}
+.stage.panel-left .queue-panel{transform:translateX(0);visibility:visible}
+.stage.panel-left .stage-media{width:74%;margin-left:26%}
+.stage.panel-left .stage-top,.stage.panel-left .stage-controls,.stage.panel-left .song-progress,.stage.panel-left .next-marquee{left:26%}
+.stage.panel-left .score-overlay{left:26%}
+.stage.panel-left .loading-overlay{left:26%}
+.queue-panel .queue-list{max-height:none;overflow:visible}
+@media (max-width:900px){
+  .stage.panel-left .side-tab-left{left:40%}
+  .stage.panel-left .stage-media{width:60%;margin-left:40%}
+  .stage.panel-left .stage-top,.stage.panel-left .stage-controls,.stage.panel-left .song-progress,.stage.panel-left .next-marquee,.stage.panel-left .score-overlay,.stage.panel-left .loading-overlay{left:40%}
 }

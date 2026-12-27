@@ -7,19 +7,19 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="app" id="mainScreen">
+<div class="app" id="mainScreen" tabindex="-1">
   <header class="topbar">
     <div class="logo">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       <span>KaraokeKu</span>
     </div>
-    <label class="searchbox">
+    <div class="searchbox" role="search">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
       <input id="searchInput" type="search" placeholder="Cari judul lagu atau penyanyi" autocomplete="off">
       <button class="clear-search" id="clearSearch" type="button" aria-label="Kosongkan pencarian" hidden>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
-    </label>
+    </div>
     <button class="cream-btn" id="searchBtn" type="button">Cari</button>
     <div class="indicators">
       <span class="ind" id="indClock">--:--</span>
@@ -88,7 +88,7 @@
 </div>
 
 <!-- Pemutar layar penuh -->
-<div class="stage" id="stage" hidden>
+<div class="stage" id="stage" hidden tabindex="-1">
   <div class="stage-media" id="stageMedia"></div>
   <div class="stage-top" id="stageTop">
     <div class="stage-title"><small id="stageSource">YouTube</small><b id="stageTitle">—</b></div>
@@ -156,6 +156,25 @@
       <input id="ctlVolume" type="range" min="0" max="100" value="80" aria-label="Volume">
     </label>
   </div>
+  <button class="side-tab side-tab-left" id="queueTab" type="button" aria-label="Lihat antrean lagu berikutnya">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+    <span class="side-tab-label">Antrean</span>
+    <span class="side-tab-badge" id="queueTabBadge" hidden>0</span>
+  </button>
+  <button class="side-tab" id="sideTab" type="button" aria-label="Cari lagu lain">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+    <span class="side-tab-label">Cari Lagu</span>
+  </button>
+  <aside class="side-panel queue-panel" id="queuePanel" aria-hidden="true">
+    <div class="panel-head">
+      <p class="label">Antrean · Selanjutnya <span id="panelQueueCount"></span></p>
+      <button class="panel-close" id="closeQueuePanel" type="button" aria-label="Tutup panel antrean">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+    </div>
+    <ol class="queue-list" id="panelQueueList"></ol>
+    <p class="fineprint" id="panelQueueEmpty">Antrean kosong. Cari lagu lewat tab Cari Lagu di kanan.</p>
+  </aside>
   <aside class="side-panel" id="sidePanel" aria-hidden="true">
     <div class="panel-head">
       <p class="label">Cari lagu berikutnya</p>
@@ -164,16 +183,16 @@
       </button>
     </div>
     <div class="panel-search">
-      <input id="panelSearchInput" type="search" placeholder="Judul lagu atau penyanyi" autocomplete="off">
+      <div class="panel-search-wrap">
+        <input id="panelSearchInput" type="search" placeholder="Judul lagu atau penyanyi" autocomplete="off">
+        <button class="clear-search" id="clearPanelSearch" type="button" aria-label="Kosongkan pencarian panel" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
       <button class="cream-btn" id="panelSearchBtn" type="button">Cari</button>
     </div>
     <div class="panel-results" id="panelResults">
       <p class="fineprint">Cari lagu di sini, lagu yang sedang diputar tetap jalan dan penilaian tetap aktif.</p>
-    </div>
-    <div class="panel-queue">
-      <p class="label">Antrean <span id="panelQueueCount"></span></p>
-      <ol class="queue-list" id="panelQueueList"></ol>
-      <p class="fineprint" id="panelQueueEmpty">Antrean kosong.</p>
     </div>
   </aside>
   <aside class="stage-queue" id="stageQueue" hidden>
