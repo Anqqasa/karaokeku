@@ -128,10 +128,10 @@ body.mode-dtv .ctl:focus-visible,body.remote-nav .ctl:focus-visible{outline:3px 
 .ctl.next:active{background:var(--orange);color:#FFF7EA}
 .ctl.vol{cursor:default}
 .ctl.vol input{width:110px;accent-color:var(--orange)}
-.stage.hide-ui .stage-top,.stage.hide-ui .stage-controls,.stage.hide-ui .score-chip{opacity:0;pointer-events:none}
+.stage.hide-ui .stage-top,.stage.hide-ui .stage-controls{opacity:0;pointer-events:none}
 .stage-queue{position:absolute;top:0;right:0;bottom:30px;width:min(360px,86vw);background:rgba(12,36,30,.97);border-left:1px solid var(--line);padding:20px;overflow:auto;z-index:5}
 /* Nilai tengah di atas video */
-.score-overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(6,20,16,.55);padding:18px}
+.score-overlay{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(6,20,16,.55);padding:18px}
 .score-card{background:var(--green-2);border:1px solid #2A5546;border-radius:16px;padding:26px 38px;max-width:460px;width:100%;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.5)}
 .score-card .hands{color:var(--orange)}
 .score-number{font-family:'Fraunces',Georgia,serif;font-size:110px;font-weight:600;line-height:1;color:var(--orange)}
@@ -426,7 +426,9 @@ body.mode-dtv .shelf-head h2{font-size:34px}
 .speed-menu button:active{transform:scale(.94)}
 /* Lapisan ketuk: hanya menangkap ketukan saat kontrol tersembunyi */
 .tap-layer{position:absolute;inset:0;z-index:5;display:block}
-.stage-top,.score-chip{z-index:6}
+.stage-top{z-index:6}
+.score-chip{z-index:31}
+.stage.panel-right .score-chip{right:calc(var(--panel-w) + 16px)}
 .song-progress{z-index:6}
 .stage.panel-right .tap-layer{right:var(--panel-w)}
 .stage.panel-left .tap-layer{left:var(--panel-w)}
@@ -509,3 +511,16 @@ body.mode-dtv .shelf-head h2{font-size:34px}
 @media (prefers-reduced-motion:reduce){#marqueeText{animation:none}.seek-hint{transition:none}}
 .stage-top{justify-content:flex-start}
 .stage-title{margin-right:auto;text-align:left}
+
+/* Dialog update rapi + pemberitahuan kecil di pemutar */
+.update-group{color:var(--orange,#E86A2C);font-weight:800;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:14px 0 6px}
+.update-list{margin:0;padding-left:18px;color:var(--cream,#F4EAD8);font-size:14px;line-height:1.55}
+.update-list li{margin:3px 0}
+#updateOverlay .choose-card{max-height:92vh;overflow:auto}
+.update-pill{position:absolute;top:64px;right:16px;z-index:31;border:1px solid rgba(244,234,216,.55);background:rgba(14,42,35,.88);color:#F4EAD8;border-radius:999px;padding:9px 15px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+
+/* Tanpa seleksi teks/callout tahan lama dan tanpa zoom cubit;
+   kolom pencarian tetap bisa diseleksi. */
+html,body{touch-action:pan-x pan-y}
+body,body *:not(input):not(textarea){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}

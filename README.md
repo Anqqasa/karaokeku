@@ -2,7 +2,7 @@
 
 *Karaoke di rumah, bergiliran menyanyi.*
 
-KaraokeKu adalah aplikasi karaoke untuk HP, tablet, dan Android TV. Cari lagu, masukkan ke antrean, lalu nyanyikan bergiliran dari satu layar utama. Ponsel bisa dipakai sebagai remote lewat QR code di Pengaturan.
+KaraokeKu adalah aplikasi karaoke untuk HP, tablet, dan Android TV. Cari lagu, masukkan ke antrean, lalu nyanyikan bergiliran dari satu layar utama. Ponsel bisa dipakai sebagai remote lewat QR code di Pengaturan: cari lagu dari HP, antreannya langsung masuk ke layar utama.
 
 ## Download
 

@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>KaraokeKu</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -103,6 +103,7 @@
     <span id="scoreChipText">Menilai…</span>
     <span class="chip-meter"><i id="chipLevel"></i></span>
   </div>
+  <button class="update-pill" id="updatePill" type="button" hidden>Update tersedia · ketuk untuk lihat</button>
   <div class="loading-overlay" id="loadingOverlay" hidden>
     <div class="loading-card">
       <span class="loading-ring" aria-hidden="true"></span>
@@ -228,18 +229,17 @@
   </div>
 </div>
 
-<!-- Pengaturan & izin -->
+<!-- Pengaturan -->
 <div class="perm-overlay" id="permOverlay" hidden>
   <div class="perm-card" role="dialog" aria-modal="true">
     <div class="perm-head">
       <div>
-        <p class="label">Pengaturan</p>
-        <h2>Izin &amp; QR Remote</h2>
-        <p class="perm-sub">Hanya izin yang benar-benar dibutuhkan karaoke. Tidak ada kamera, lokasi, atau kontak.</p>
+        <p class="label">KaraokeKu</p>
+        <h2>Pengaturan</h2>
       </div>
       <button class="ghost-btn" id="closePerm" type="button">Tutup</button>
     </div>
-    <div class="perm-list" id="permList"></div>
+
     <div class="qr-section" id="deviceSection">
       <p class="label">Perangkat</p>
       <h3>Mode tampilan</h3>
@@ -249,39 +249,47 @@
         <button class="device-mode" data-device-mode="dtv" type="button">DTV</button>
         <button class="device-mode" data-device-mode="android" type="button">Android</button>
       </div>
-      <p class="fineprint">DTV: fokus remote sangat jelas, teks dan tombol lebih besar untuk jarak sofa. Android: mode HP/tablet sentuh. Navigasi remote tetap bekerja di semua mode.</p>
+      <p class="fineprint">DTV untuk TV dan remote, fokusnya jelas dari jarak sofa. Android untuk HP/tablet sentuh.</p>
     </div>
+
     <div class="qr-section" id="qualitySection">
-      <p class="label">Kualitas video</p>
-      <h3>Video YouTube mau HD atau hemat?</h3>
+      <p class="label">Video</p>
+      <h3>Kualitas video YouTube</h3>
       <div class="device-modes" role="radiogroup" aria-label="Kualitas video YouTube">
         <button class="device-mode" data-video-quality="auto" type="button">Otomatis</button>
         <button class="device-mode" data-video-quality="hd" type="button">Kualitas HD</button>
         <button class="device-mode" data-video-quality="hemat" type="button">Hemat</button>
       </div>
       <p class="fineprint" id="qualityStatus">Otomatis mengikuti koneksi.</p>
-      <p class="fineprint">Kualitas HD mengutamakan 1080p, minimal 720p bila tersedia. Hemat memakai 480p/360p agar ringan. YouTube tetap menentukan kualitas akhir mengikuti koneksi dan video.</p>
     </div>
+
     <div class="qr-section" id="backsoundSection">
-      <p class="label">Backsound beranda</p>
-      <h3>Piano akustik hangat</h3>
-      <p class="fineprint">Piano lembut dan simpel, langsung memainkan melodi reff lagu Indonesia keluarga, berganti-ganti. Bukan rekaman atau lirik lagu aslinya. Bunyi kecil di beranda, berhenti saat lagu karaoke diputar agar penilaian bersih.</p>
+      <p class="label">Suara</p>
+      <h3>Backsound piano beranda</h3>
       <p class="fineprint" id="backsoundNow"></p>
       <div class="backsound-list" id="backsoundList"></div>
       <button class="cream-btn" id="backsoundToggle" type="button" style="margin-top:10px">Matikan backsound</button>
     </div>
-    <div class="qr-section" id="updateSection">
-      <p class="label">Pembaruan aplikasi</p>
-      <h3 id="updateVersionLabel">KaraokeKu 0.1.5</h3>
-      <p class="fineprint" id="updateStatus">Update dicek otomatis setiap aplikasi dibuka.</p>
-      <button class="cream-btn" id="checkUpdateBtn" type="button" style="margin-top:10px">Cek Update</button>
-    </div>
+
     <div class="qr-section" id="qrSection">
-      <p class="label">QR Remote</p>
-      <h3>Scan untuk membuka remote di HP</h3>
+      <p class="label">Remote</p>
+      <h3>Pilih lagu dari HP</h3>
       <div class="qr-box" id="qrBox"></div>
       <p class="qr-url" id="qrUrl"></p>
-      <p class="fineprint">Browser di HP hanya untuk remote. Sinkronisasi antrean remote ke aplikasi ini menyusul saat API dan database aktif.</p>
+      <p class="fineprint">Kode ruangan: <b id="roomCodeText">—</b>. Scan QR ini di HP, lalu cari lagu dari HP. Antreannya langsung masuk ke layar ini.</p>
+    </div>
+
+    <div class="qr-section" id="izinSection">
+      <p class="label">Izin</p>
+      <h3>Izin yang dibutuhkan</h3>
+      <div class="perm-list" id="permList"></div>
+    </div>
+
+    <div class="qr-section" id="updateSection">
+      <p class="label">Aplikasi</p>
+      <h3 id="updateVersionLabel">KaraokeKu 0.1.6</h3>
+      <p class="fineprint" id="updateStatus">Update dicek otomatis setiap aplikasi dibuka.</p>
+      <button class="cream-btn" id="checkUpdateBtn" type="button" style="margin-top:10px">Cek Update</button>
     </div>
   </div>
 </div>
@@ -300,7 +308,7 @@
   <div class="choose-card">
     <p class="label">Update tersedia</p>
     <h2 id="updateTitle">KaraokeKu versi baru</h2>
-    <p class="fineprint" id="updateNotes"></p>
+    <div id="updateNotes"></div>
     <p class="fineprint" id="updateProgress" hidden>Mengunduh… 0%</p>
     <button class="primary-btn" id="updateNow" type="button">Unduh &amp; Pasang</button>
     <button class="ghost-btn wide" id="updateLater" type="button">Nanti saja</button>

@@ -42,6 +42,7 @@ public class Scorer {
     private String stopReason = "ended";
     private boolean aecActive = false;
     private boolean nsActive = false;
+    private boolean agcActive = false;
 
     public Scorer(Callback callback) { this.callback = callback; }
 
@@ -108,7 +109,7 @@ public class Scorer {
             }
             if (AutomaticGainControl.isAvailable()) {
                 agc = AutomaticGainControl.create(session);
-                if (agc != null) agc.setEnabled(false); // jangan pompa volume latar
+                if (agc != null) { agc.setEnabled(true); agcActive = agc.getEnabled(); }
             }
             recorder.startRecording();
 
@@ -119,10 +120,11 @@ public class Scorer {
             double threshold = 0.03;
             double backgroundPitch = 0;
 
-            long totalFrames = 0, voicedFrames = 0, nearNoteFrames = 0;
-            List<Double> voicedPitches = new ArrayList<>();
+            long totalFrames = 0, voicedFrames = 0;
+            double accuracySum = 0;
+            List<Double> phraseSteps = new ArrayList<>();
+            List<Double> currentPhrase = new ArrayList<>();
             double lastPitch = 0;
-            long stablePairs = 0, pitchPairs = 0;
             long lastLiveAt = 0;
 
             while (running) {
@@ -130,7 +132,9 @@ public class Scorer {
                 if (read <= 0) { Thread.sleep(10); continue; }
                 if (paused) { Thread.sleep(60); continue; }
                 double rms = rms(buf, read);
-                double pitch = detectPitch(buf, read);
+                Pitch.Result pr = Pitch.detect(buf, read, SAMPLE_RATE);
+                double pitch = pr.freq;
+                double clarity = pr.clarity;
                 long elapsed = System.currentTimeMillis() - startedAt;
                 boolean calibrating = elapsed < CALIBRATION_MS;
 
@@ -139,7 +143,7 @@ public class Scorer {
                     if (pitch > 0) calPitch.add(pitch);
                     if (elapsed + 60 >= CALIBRATION_MS && !calRms.isEmpty()) {
                         double med = median(calRms);
-                        threshold = Math.max(med * 1.9, 0.018);
+                        threshold = Math.max(med * 1.7, 0.012);
                         backgroundPitch = calPitch.isEmpty() ? 0 : median(calPitch);
                     }
                 } else {
@@ -148,18 +152,23 @@ public class Scorer {
                     boolean sameAsBackground = backgroundPitch > 0 && pitch > 0
                             && Math.abs(semitoneDiff(pitch, backgroundPitch)) < 0.5
                             && rms < threshold * 1.6;
-                    boolean voiced = loudEnough && pitch > 0 && !sameAsBackground;
+                    boolean voiced = loudEnough && pitch > 0 && clarity >= 0.82 && !sameAsBackground;
                     if (voiced) {
                         voicedFrames++;
-                        voicedPitches.add(pitch);
                         double cents = Math.abs(centsFromNearestNote(pitch));
-                        if (cents < 35) nearNoteFrames++;
-                        if (lastPitch > 0) {
-                            pitchPairs++;
-                            if (Math.abs(semitoneDiff(pitch, lastPitch)) < 0.6) stablePairs++;
+                        accuracySum += Math.max(0, 1 - cents / 50.0);
+                        if (lastPitch > 0 && Math.abs(semitoneDiff(pitch, lastPitch)) < 4) {
+                            currentPhrase.add(Math.abs(semitoneDiff(pitch, lastPitch)));
+                        } else if (currentPhrase.size() >= 4) {
+                            phraseSteps.add(median(currentPhrase));
+                            currentPhrase.clear();
+                        } else {
+                            currentPhrase.clear();
                         }
                         lastPitch = pitch;
                     } else {
+                        if (currentPhrase.size() >= 4) phraseSteps.add(median(currentPhrase));
+                        currentPhrase.clear();
                         lastPitch = 0;
                     }
                 }
@@ -179,14 +188,18 @@ public class Scorer {
             }
 
             long seconds = Math.max(0, (System.currentTimeMillis() - startedAt - CALIBRATION_MS) / 1000);
+            if (currentPhrase.size() >= 4) phraseSteps.add(median(currentPhrase));
             double activity = totalFrames == 0 ? 0 : (double) voicedFrames / totalFrames;
-            double accuracy = voicedFrames == 0 ? 0 : (double) nearNoteFrames / voicedFrames;
-            double stability = pitchPairs == 0 ? 0 : (double) stablePairs / pitchPairs;
-            int scorePitch = (int) Math.round(accuracy * 100);
+            double accuracy = voicedFrames == 0 ? 0 : accuracySum / voicedFrames;
+            double medianStep = phraseSteps.isEmpty() ? 1.5 : median(phraseSteps);
+            double stability = Math.exp(-medianStep / 0.35);
+            int scorePitch = (int) Math.round(Math.pow(accuracy, 0.8) * 100);
             int scoreStability = (int) Math.round(stability * 100);
-            int scoreActivity = (int) Math.round(Math.min(1.0, activity * 1.6) * 100);
-            int total = (int) Math.round(scorePitch * 0.45 + scoreStability * 0.30 + scoreActivity * 0.25);
-            if (voicedFrames < 12) total = Math.min(total, 35);
+            // Nyanyi aktif sekitar separuh lagu sudah penuh; diam tetap rendah.
+            int scoreActivity = (int) Math.round(Math.min(1.0, Math.pow(activity / 0.5, 0.75)) * 100);
+            int total = (int) Math.round(scorePitch * 0.40 + scoreStability * 0.30 + scoreActivity * 0.30);
+            if (voicedFrames < 12) total = Math.min(total, 30);
+            if (activity < 0.03) total = Math.min(total, 20);
 
             JSONObject result = new JSONObject();
             result.put("title", title);
@@ -199,6 +212,7 @@ public class Scorer {
             result.put("activity", scoreActivity);
             result.put("aec", aecActive);
             result.put("ns", nsActive);
+            result.put("agc", agcActive);
             result.put("enough", voicedFrames >= 12);
             callback.onResult(result);
         } catch (Exception e) {
@@ -216,25 +230,6 @@ public class Scorer {
         double sum = 0;
         for (int i = 0; i < n; i++) { double v = buf[i] / 32768.0; sum += v * v; }
         return Math.sqrt(sum / Math.max(1, n));
-    }
-
-    /** Autokorelasi sederhana, rentang nada manusia 70–1000 Hz. */
-    private static double detectPitch(short[] buf, int n) {
-        int minLag = SAMPLE_RATE / 1000;
-        int maxLag = Math.min(SAMPLE_RATE / 70, n - 1);
-        double best = 0;
-        int bestLag = -1;
-        double energy = 0;
-        for (int i = 0; i < n; i++) energy += (double) buf[i] * buf[i];
-        if (energy <= 0) return 0;
-        for (int lag = minLag; lag <= maxLag; lag++) {
-            double corr = 0;
-            for (int i = 0; i + lag < n; i++) corr += (double) buf[i] * buf[i + lag];
-            corr /= energy;
-            if (corr > best) { best = corr; bestLag = lag; }
-        }
-        if (bestLag < 0 || best < 0.55) return 0;
-        return (double) SAMPLE_RATE / bestLag;
     }
 
     private static double semitoneDiff(double a, double b) {

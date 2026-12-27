@@ -2,9 +2,9 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>KaraokeKu — karaoke keluarga</title>
-<meta name="description" content="KaraokeKu: karaoke dari YouTube, file sendiri, dan TikTok, lengkap dengan antrean dan penilaian nyanyian.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>KaraokeKu Remote — karaoke di rumah, bergiliran menyanyi</title>
+<meta name="description" content="Remote KaraokeKu: pilih lagu dari HP untuk layar utama tablet atau TV.">
 <meta name="theme-color" content="#0E2A23">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -12,171 +12,57 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="app">
-  <header class="topbar">
-    <div class="logo">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-      <span>KaraokeKu</span>
-      <span class="badge-basic">Basic</span>
+<main class="remote">
+  <header class="r-head">
+    <div>
+      <h1>KaraokeKu <span>Remote</span></h1>
+      <p>karaoke di rumah, bergiliran menyanyi</p>
     </div>
-    <label class="searchbox">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
-      <input id="searchInput" type="search" placeholder="Cari judul lagu atau penyanyi" autocomplete="off">
-    </label>
-    <div class="indicators" aria-label="Indikator KaraokeKu">
-      <span class="ind" id="indClock" title="Jam perangkat">--:--</span>
-      <span class="ind" id="indNet" title="Koneksi internet">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 9a15 15 0 0 1 19 0M5.5 12.5a10.5 10.5 0 0 1 13 0M8.6 16a6 6 0 0 1 6.8 0"/><circle cx="12" cy="19" r="1.1" fill="currentColor" stroke="none"/></svg>
-        <span id="indNetText">Online</span>
-      </span>
-      <span class="ind" id="indBattery" title="Baterai perangkat" hidden>
-        <svg width="24" height="14" viewBox="0 0 27 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1.5" width="21" height="11" rx="3"/><path d="M25 5v4" stroke-linecap="round"/><rect id="battFill" x="3" y="3.5" width="10" height="7" rx="1.6" fill="currentColor" stroke="none"/></svg>
-        <span id="indBatteryText"></span>
-      </span>
-    </div>
-    <button class="ghost-btn" id="permBtn" type="button">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="m9 12 2 2 4-4" stroke-linecap="round"/></svg>
-      <span>Izin</span>
-    </button>
-    <button class="qr-btn" id="qrBtn" type="button" title="QR Remote masih rancangan">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h3v3h-3zM20 20h.01M17 20h.01M20 17h.01"/></svg>
-      <span>QR Remote</span>
-    </button>
+    <div class="room-badge" id="roomBadge">Kode ruangan <b id="roomCode">—</b></div>
   </header>
 
-  <div class="modes" role="tablist" aria-label="Pilihan mode karaoke">
-    <button class="mode" data-mode="youtube" role="tab" type="button">
-      <b><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="m10.5 9.5 4.5 2.5-4.5 2.5z" fill="currentColor" stroke="none"/></svg>YouTube</b>
-      <small>Katalog besar, versi karaoke dicarikan otomatis</small>
-    </button>
-    <button class="mode" data-mode="file" role="tab" type="button">
-      <b><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>File Saya</b>
-      <small>Tanpa iklan, bisa hapus vokal dan offline</small>
-    </button>
-    <button class="mode" data-mode="tiktok" role="tab" type="button">
-      <b><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></svg>TikTok</b>
-      <small>Cari karaoke full langsung di TikTok</small>
-    </button>
-  </div>
+  <section class="join" id="joinBox" hidden>
+    <h2>Masuk ruangan</h2>
+    <p>Buka KaraokeKu di tablet atau TV, lalu pindai QR di Pengaturan, atau ketik kode ruangannya di sini.</p>
+    <form id="joinForm">
+      <input id="joinInput" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="Kode ruangan, mis. K7P2QX">
+      <button type="submit">Masuk</button>
+    </form>
+  </section>
 
-  <main class="layout">
-    <nav class="cats" aria-label="Kategori lagu">
-      <p class="label">Kategori</p>
-      <div id="catList"></div>
-    </nav>
-
-    <section class="center">
-      <div class="player-panel" id="playerPanel" hidden>
-        <div class="player-head">
-          <div>
-            <p class="label">Sedang diputar</p>
-            <h2 id="nowTitle">—</h2>
-            <p class="now-sub" id="nowSub"></p>
-          </div>
-          <button class="ghost-btn" id="closePlayer" type="button">Tutup pemutar</button>
-        </div>
-        <div class="player-frame" id="playerFrame"></div>
+  <div id="remoteMain" hidden>
+    <section class="now" aria-live="polite">
+      <p class="label">Sedang diputar di layar utama</p>
+      <h2 id="nowTitle">Belum ada lagu</h2>
+      <p class="sub" id="nowSub">Pilih lagu di bawah, lagu masuk antrean layar utama.</p>
+      <p class="host" id="hostStatus"></p>
+      <div class="now-btns">
+        <button id="btnPlayPause" type="button">Putar / Jeda</button>
+        <button id="btnNext" type="button" class="primary">Selanjutnya</button>
       </div>
-      <div id="content"></div>
     </section>
 
-    <aside class="side">
-      <section class="panel score-panel">
-        <p class="label">Penilaian nyanyian</p>
-        <div id="scoreIdle">
-          <p class="panel-text">Di akhir lagu, KaraokeKu mendengar nyanyianmu lewat mikrofon dan memberi nilai. Suara diproses di perangkat ini saja, tidak diunggah ke mana pun.</p>
-          <button class="primary-btn" id="startScore" type="button">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-            Nilai nyanyian saya
-          </button>
-          <p class="fineprint">Nilai basic menilai ketepatan dan kestabilan nada, belum membandingkan melodi lagu aslinya.</p>
-        </div>
-        <div id="scoreLive" hidden>
-          <div class="live-note"><span id="liveNote">—</span><small id="liveFreq">mendengarkan…</small></div>
-          <div class="meter"><i id="levelBar"></i></div>
-          <p class="panel-text" id="liveHint">Bernyanyilah seperti biasa. Nada yang terdengar tampil di atas.</p>
-          <button class="primary-btn" id="stopScore" type="button">Selesai, lihat nilai</button>
-          <button class="ghost-btn wide" id="cancelScore" type="button">Batalkan</button>
-        </div>
-        <p class="score-error" id="scoreError" hidden></p>
-      </section>
+    <section class="search">
+      <form id="searchForm">
+        <input id="searchInput" type="search" placeholder="Cari judul lagu atau penyanyi" autocomplete="off">
+        <button type="submit">Cari</button>
+      </form>
+      <p class="hint" id="searchHint">Versi karaokenya dicarikan otomatis.</p>
+      <ul class="results" id="results"></ul>
+    </section>
 
-      <section class="panel queue-panel">
-        <div class="queue-head">
-          <p class="label">Antrean lagu</p>
-          <span id="queueCount"></span>
-        </div>
-        <div class="now-box" id="nowBox">
-          <small>Sedang diputar</small>
-          <b id="queueNowTitle">Belum ada lagu</b>
-          <span id="queueNowSub">Pilih lagu lalu tekan Putar atau Tambah antrean.</span>
-        </div>
-        <div class="queue-controls">
-          <button class="ghost-btn" id="skipBtn" type="button">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
-            Lewati
-          </button>
-          <button class="cream-btn" id="nextBtn" type="button">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
-            Putar Berikutnya
-          </button>
-        </div>
-        <ol class="queue-list" id="queueList"></ol>
-        <p class="fineprint" id="queueEmpty">Antrean masih kosong. Lagu dari YouTube, File Saya, dan TikTok boleh antre campur.</p>
-      </section>
-    </aside>
-  </main>
-
-  <footer class="foot">
-    <span>KaraokeKu Basic — prototipe pertama untuk dinilai.</span>
-    <span>Foto panggung: Pexels. Lagu YouTube diputar lewat pemutar resmi YouTube.</span>
-  </footer>
-</div>
-
-<div class="perm-overlay" id="permOverlay" hidden>
-  <div class="perm-card" role="dialog" aria-modal="true" aria-labelledby="permTitle">
-    <div class="perm-head">
-      <div>
-        <p class="label">Perizinan</p>
-        <h2 id="permTitle">Izin KaraokeKu</h2>
-        <p class="perm-sub">Hanya izin yang benar-benar dibutuhkan karaoke. Tidak ada kamera, lokasi, atau kontak. Pop-up izin browser hanya muncul saat kamu menekan tombolnya satu per satu.</p>
-      </div>
-      <button class="ghost-btn" id="closePerm" type="button">Tutup</button>
-    </div>
-    <div class="perm-list" id="permList"></div>
-    <div class="qr-section" id="qrSection">
-      <p class="label">QR Remote</p>
-      <h3>Scan untuk memilih lagu dari HP</h3>
-      <div class="qr-box" id="qrBox" aria-label="Kode QR KaraokeKu"></div>
-      <p class="qr-url" id="qrUrl"></p>
-      <p class="fineprint">Memindai QR membuka KaraokeKu di HP. Di versi Basic antrean HP belum tersinkron ke layar utama; sinkronisasi menyusul saat API dan database aktif.</p>
-    </div>
-    <p class="fineprint">Bila izin pernah ditolak: buka pengaturan situs di peramban (ikon gembok/setelan di samping alamat KaraokeKu), izinkan mikrofon/notifikasi untuk situs ini, lalu muat ulang halaman. Di Brave, periksa juga Shields bila pemutar atau izin terhalang.</p>
+    <section class="queue">
+      <h2>Antrean <span id="queueCount"></span></h2>
+      <p class="empty" id="queueEmpty">Antrean kosong. Cari lagu lalu ketuk + Antrean.</p>
+      <ol class="qlist" id="queueList"></ol>
+    </section>
   </div>
-</div>
-
-<div class="score-overlay" id="scoreOverlay" hidden>
-  <div class="score-card" role="dialog" aria-modal="true" aria-labelledby="scoreTitle">
-    <p class="label">Nilai nyanyianmu</p>
-    <div class="score-number" id="scoreNumber">0</div>
-    <h2 id="scoreTitle">—</h2>
-    <div class="score-rows">
-      <div><span>Ketepatan nada</span><b id="scorePitch">0</b></div>
-      <div><span>Kestabilan nada</span><b id="scoreStability">0</b></div>
-      <div><span>Keaktifan bernyanyi</span><b id="scoreActivity">0</b></div>
-    </div>
-    <p class="fineprint">Nilai basic dari nada dan kestabilan suaramu selama sesi ini. Belum dibandingkan dengan melodi lagu aslinya, jadi anggap ini nilai latihan yang seru, bukan juri resmi.</p>
-    <button class="primary-btn" id="closeScore" type="button">Kembali menyanyi</button>
-  </div>
-</div>
-
-<div class="toast" id="toast" hidden></div>
-<input type="file" id="fileInput" accept="audio/*,video/*" multiple hidden>
-<script src="assets/qrcode.js"></script>
+  <p class="toast" id="toast" hidden></p>
+</main>
 <script src="app.js"></script>
 </body>
 </html>

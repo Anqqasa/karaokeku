@@ -19,7 +19,7 @@ sed 's|<manifest |<manifest package="com.anqqasa.karaokeku" |' \
   app/src/main/AndroidManifest.xml > "$OUT/AndroidManifest.xml"
 "$BT/aapt2" link -I "$AJAR" --manifest "$OUT/AndroidManifest.xml" \
   -A app/src/main/assets --java "$OUT/gen" \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 6 --version-name 0.1.5 \
+  --min-sdk-version 26 --target-sdk-version 34 --version-code 7 --version-name 0.1.6 \
   -o "$OUT/unsigned.apk" "$OUT/res.zip"
 
 find app/src/main/java "$OUT/gen" -name '*.java' > "$OUT/sources.txt"

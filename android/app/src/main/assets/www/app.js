@@ -5,11 +5,12 @@
 const $ = id => document.getElementById(id);
 const Native = window.KaraokeNative || null;
 const CATEGORIES = ['Dangdut','Koplo','Pop Indonesia','Nostalgia','Duet','Religi','Daerah','Anak'];
-const REMOTE_URL = 'https://karaokeku-delta.vercel.app/?remote=1';
+const REMOTE_BASE = 'https://karaokeku-delta.vercel.app/?remote=1&room=';
+const ROOM_API = 'https://karaokeku-delta.vercel.app/api/room';
 const SEARCH_API = 'https://karaokeku-delta.vercel.app/api/search?q=';
 const UPDATE_API = 'https://karaokeku-delta.vercel.app/api/update';
-const APP_VERSION_CODE = 6;
-const APP_VERSION_NAME = '0.1.5';
+const APP_VERSION_CODE = 7;
+const APP_VERSION_NAME = '0.1.6';
 let pendingUpdate = null;
 let searchState = {status:'idle', query:'', items:[], error:''};
 
@@ -28,6 +29,8 @@ let pendingChoice = null;
 let ytPlayer = null, ytReady = false, ytApiReady = false;
 let fileEl = null;
 let scoringFor = null;      // lagu yang sedang dinilai
+let scoreErrorMsg = '';
+let pendingPlayItem = null;
 let scoreTimer = null, scoreCountdownInt = null;
 let uiTimer = null;
 let playbackRate = 1;
@@ -37,7 +40,10 @@ const SPEEDS = [0.75,1,1.25,1.5];
 let toastTimer = null;
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function save(){localStorage.setItem('kk-queue',JSON.stringify(queue));localStorage.setItem('kk-files',JSON.stringify(files));localStorage.setItem('kk-mode',mode);}
+function ensureUid(it){ if(it && !it.uid) it.uid=Date.now().toString(36)+Math.random().toString(36).slice(2,8); return it; }
+queue.forEach(ensureUid);
+let roomDirty=true;
+function save(){ queue.forEach(ensureUid); roomDirty=true; localStorage.setItem('kk-queue',JSON.stringify(queue));localStorage.setItem('kk-files',JSON.stringify(files));localStorage.setItem('kk-mode',mode);}
 function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4200);}
 /* Fokus remote: cincin hanya di DTV atau setelah tombol arah remote ditekan.
    Sentuh di Android bersih tanpa cincin/pembesaran fokus. */
@@ -51,6 +57,7 @@ document.addEventListener('pointerdown',e=>{
   if(e.target && e.target.tagName==='INPUT' && e.target.type!=='range') lastInputTap=Date.now();
 },true);
 document.addEventListener('touchstart',()=>setRemoteNav(false),{capture:true,passive:true});
+document.addEventListener('contextmenu',e=>{ if(!(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))) e.preventDefault(); });
 /* Isi kolom secara programatis tanpa seleksi teks/penanda seleksi. */
 function setInputValue(input,value){
   input.value=value;
@@ -494,11 +501,16 @@ function playQueueAt(i){
   const item = queue[i];
   if(!item) return;
   queue.splice(i,1); save();
-  if(Native && scoringFor) Native.stopScoring('cancel');
-  scoringFor = null;
-  $('scoreChip').hidden = true;
   if($('stage').classList.contains('panel-open')) setPanel(false);
-  playNow(item);
+  if(nowPlaying && scoringFor && Native && !scoreErrorMsg){
+    pendingPlayItem = item;
+    Native.stopScoring('skip');
+  } else if(nowPlaying && scoreErrorMsg){
+    pendingPlayItem = item;
+    showScoreMessage();
+  } else {
+    playNow(item);
+  }
   toast('Memutar: '+item.title+(queue.length?' · lagu lain tetap di antrean':''));
 }
 /* Naik/turun urutan antrean: yang paling atas berlabel NEXT dan
@@ -620,6 +632,8 @@ function showTapToPlay(){
 }
 function playNow(item){
   stopPlayers();
+  $('scoreChip').hidden = false;
+  $('scoreChipText').textContent = Native ? 'Penilaian aktif' : 'Penilaian hanya di aplikasi';
   fadeBacksound(false);
   clearScoreTimers();
   nowPlaying = item;
@@ -1065,7 +1079,7 @@ function toggleUi(){
 /* ---------- Penilaian otomatis per lagu ---------- */
 function startScoringOnce(){
   if(!nowPlaying || scoringFor===nowPlaying) { if(Native) Native.resumeScoring(); return; }
-  scoringFor = nowPlaying;
+  scoringFor = nowPlaying; scoreErrorMsg='';
   $('scoreChip').hidden = false;
   $('scoreChipText').textContent = 'Kalibrasi suara ruangan…';
   if(Native) Native.startScoring(nowPlaying.title);
@@ -1076,16 +1090,41 @@ window.onScoreLive = function(d){
   $('chipLevel').style.width = Math.round((d.level||0)*100)+'%';
   $('scoreChipText').textContent = d.calibrating
     ? 'Kalibrasi suara ruangan…'
-    : (d.note ? 'Menilai · nada '+d.note : 'Menilai nyanyianmu…');
+    : (d.note ? 'Penilaian aktif · nada '+d.note : 'Penilaian aktif');
 };
 window.onScoreError = function(msg){
-  $('scoreChip').hidden = true;
-  scoringFor = null;
-  toast(msg);
+  $('scoreChip').hidden = false;
+  $('scoreChipText').textContent = 'Mikrofon tidak aktif';
+  scoreErrorMsg = msg || 'Mikrofon tidak aktif, jadi nyanyian belum bisa dinilai.';
+  toast(scoreErrorMsg);
 };
 function onSongEnded(){
-  if(Native && scoringFor) Native.stopScoring('ended');
-  else finishSong(null);
+  if(Native && scoringFor && !scoreErrorMsg) Native.stopScoring('ended');
+  else showScoreMessage();
+}
+function showScoreMessage(){
+  const title = nowPlaying ? nowPlaying.title : '';
+  stopPlayers(); nowPlaying = null; scoringFor = null;
+  $('scoreChip').hidden = true;
+  renderQueue();
+  $('stage').hidden = false;
+  $('scoreOverlay').hidden = false;
+  $('stage').classList.remove('hide-ui');
+  $('scoreSongLabel').textContent = 'Penilaian belum bisa jalan';
+  $('scoreNumber').textContent = '—';
+  $('scoreTitle').textContent = scoreErrorMsg || 'Mikrofon tidak aktif, jadi nyanyian belum bisa dinilai.';
+  $('scoreSong').textContent = title;
+  $('scorePitch').textContent = '—'; $('scoreStability').textContent = '—'; $('scoreActivity').textContent = '—';
+  $('scoreNote').textContent = 'Izinkan mikrofon di Pengaturan supaya nilai nyanyianmu muncul di akhir lagu.';
+  clearScoreTimers();
+  if(pendingPlayItem || queue.length){
+    let remain = 5;
+    $('scoreCountdown').textContent = 'Lagu berikutnya mulai dalam '+remain+' detik · sentuh layar untuk lanjut sekarang';
+    scoreCountdownInt = setInterval(()=>{ remain--; if(remain>0) $('scoreCountdown').textContent='Lagu berikutnya mulai dalam '+remain+' detik · sentuh layar untuk lanjut sekarang'; },1000);
+    scoreTimer = setTimeout(advanceAfterScore, 5000);
+  } else {
+    $('scoreCountdown').textContent = 'Antrean habis. Sentuh layar untuk kembali memilih lagu.';
+  }
 }
 function skipSong(){
   if(!nowPlaying){
@@ -1093,8 +1132,8 @@ function skipSong(){
     else toast('Belum ada lagu yang diputar.');
     return;
   }
-  if(Native && scoringFor) Native.stopScoring('skip');
-  else finishSong(null);
+  if(Native && scoringFor && !scoreErrorMsg) Native.stopScoring('skip');
+  else showScoreMessage();
 }
 if($('ctlSkip')) $('ctlSkip').onclick = skipSong;
 $('ctlNext').onclick = skipSong;
@@ -1111,9 +1150,7 @@ window.onScoreResult = function(result){
   $('scoreChip').hidden = true;
   if(wasCancel){ return; }
   if(wasSkip && !result.enough){
-    toast('Lagu dilewati. Nyanyian terlalu singkat untuk dinilai ('+result.voicedSeconds+' detik terdengar).');
-    finishSong(null);
-    return;
+    result.noteShort = 'Nyanyian terlalu singkat untuk dinilai penuh ('+result.voicedSeconds+' detik terdengar).';
   }
   showScore(result, wasSkip);
 };
@@ -1154,7 +1191,7 @@ function showScore(result, wasSkip){
     result.score>=35 ? 'Semangat, lagu berikutnya pasti lebih baik!' :
                         'Terus menyanyi, yang penting berani!';
   $('scoreNote').textContent =
-    'Nilai dari ketepatan dan kestabilan nada selama lagu ini' +
+    (result.noteShort ? result.noteShort+' ' : '') + 'Nilai dari ketepatan dan kestabilan nada selama lagu ini' +
     (result.aec ? ', peredam gema aktif' : '') +
     '. Belum dibandingkan dengan melodi lagu aslinya. Paling akurat memakai headset.';
   // Angka hitung naik di tengah layar
@@ -1168,7 +1205,7 @@ function showScore(result, wasSkip){
   applause(result.score);
 
   clearScoreTimers();
-  if(queue.length){
+  if(pendingPlayItem || queue.length){
     let remain = 7;
     $('scoreCountdown').textContent = 'Lagu berikutnya mulai dalam '+remain+' detik · sentuh layar untuk lanjut sekarang';
     scoreCountdownInt = setInterval(()=>{
@@ -1183,7 +1220,8 @@ function showScore(result, wasSkip){
 function advanceAfterScore(){
   clearScoreTimers();
   $('scoreOverlay').hidden = true;
-  if(queue.length) playNextFromQueue();
+  if(pendingPlayItem){ const it=pendingPlayItem; pendingPlayItem=null; playNow(it); }
+  else if(queue.length) playNextFromQueue();
   else hideStage();
 }
 $('scoreOverlay').addEventListener('click', advanceAfterScore);
@@ -1476,7 +1514,8 @@ function renderPerms(){
 }
 window.onPermissionsChanged = function(){ renderPerms(); };
 function renderQr(){
-  const url = Native ? Native.getRemoteUrl() : REMOTE_URL;
+  const url = REMOTE_BASE + roomCode();
+  const rc=$('roomCodeText'); if(rc) rc.textContent = roomCode();
   $('qrUrl').textContent = url;
   try{
     const qr = qrcode(0,'M'); qr.addData(url); qr.make();
@@ -1627,6 +1666,17 @@ document.querySelectorAll('[data-device-mode]').forEach(b=>b.onclick=()=>{
 applyDeviceMode();
 
 /* ---------- Cek update ---------- */
+function renderUpdateNotes(d){
+  const box = $('updateNotes'); box.innerHTML='';
+  const groups = Array.isArray(d.notes) ? d.notes : [{title:'Yang berubah', items:[String(d.notes||'')]}];
+  groups.slice(0,3).forEach(g=>{
+    const h=document.createElement('p'); h.className='update-group'; h.textContent=g.title||'Yang berubah'; box.appendChild(h);
+    const ul=document.createElement('ul'); ul.className='update-list';
+    (g.items||[]).slice(0,4).forEach(t=>{ const li=document.createElement('li'); li.textContent=t; ul.appendChild(li); });
+    box.appendChild(ul);
+  });
+}
+(function(){ const pill=$('updatePill'); if(pill) pill.onclick=()=>{ pill.hidden=true; $('updateOverlay').hidden=false; }; })();
 function checkUpdate(manual){
   const status = $('updateStatus');
   if(manual && status) status.textContent = 'Mengecek update…';
@@ -1636,10 +1686,14 @@ function checkUpdate(manual){
       if(d && d.versionCode > APP_VERSION_CODE){
         pendingUpdate = d;
         $('updateTitle').textContent = 'KaraokeKu ' + (d.versionName || '') + ' tersedia';
-        $('updateNotes').textContent = d.notes || '';
+        renderUpdateNotes(d);
         $('updateProgress').hidden = true;
         $('updateNow').disabled = false;
-        $('updateOverlay').hidden = false;
+        if(nowPlaying && !$('stage').hidden && !manual){
+          const pill=$('updatePill'); if(pill) pill.hidden=false;
+        } else {
+          $('updateOverlay').hidden = false;
+        }
         if(status) status.textContent = 'Ada versi baru: ' + (d.versionName || d.versionCode) + '.';
       } else if(status){
         status.textContent = 'Sudah versi terbaru (' + APP_VERSION_NAME + '). Dicek ' +
@@ -1671,6 +1725,66 @@ window.onUpdateError = function(msg){
   $('updateProgress').textContent = msg || 'Unduh update gagal. Coba lagi.';
 };
 
+
+/* ---------- Remote HP/laptop: sinkron antrean lewat kode ruangan ---------- */
+function roomCode(){
+  let c = localStorage.getItem('kk-room-code') || '';
+  if(!/^[A-Z0-9]{6}$/.test(c)){
+    const chars='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    c=''; for(let i=0;i<6;i++) c+=chars[Math.floor(Math.random()*chars.length)];
+    localStorage.setItem('kk-room-code', c);
+  }
+  return c;
+}
+let roomVersion = 0, roomSyncBusy = false, lastCommandId = '';
+function roomItem(it){
+  if(!it) return null;
+  ensureUid(it);
+  return {uid:it.uid, type:it.type, id:it.id||'', title:it.title, sub:it.sub||'',
+    thumbnail:it.thumbnail||'', duration:it.duration||'', uri:it.uri||it.path||''};
+}
+async function roomSync(){
+  if(roomSyncBusy) return;
+  roomSyncBusy = true;
+  try{
+    const r = await fetch(ROOM_API, {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({code:roomCode(), action:'hostSync', baseVersion:roomVersion,
+        localChanged:roomDirty, queue:queue.map(roomItem),
+        nowPlaying:roomItem(nowPlaying), playing:isPlaying(), ackCommandId:lastCommandId})});
+    const d = await r.json().catch(()=>null);
+    if(r.ok && d){
+      const serverQueue = (d.queue||[]).map(q=>({uid:q.uid,type:q.type,id:q.id,title:q.title,sub:q.sub,thumbnail:q.thumbnail,duration:q.duration,path:q.uri||'',uri:q.uri||''}));
+      const localUids = queue.map(q=>q.uid).join(',');
+      const serverUids = serverQueue.map(q=>q.uid).join(',');
+      if(!roomDirty && serverUids !== localUids){
+        queue = serverQueue;
+        localStorage.setItem('kk-queue', JSON.stringify(queue));
+        renderQueue();
+        toast('Antrean diperbarui dari remote.');
+      }
+      roomVersion = d.version || roomVersion;
+      roomDirty = false;
+      if(d.command && d.command.id !== lastCommandId){
+        lastCommandId = d.command.id;
+        const cmd = d.command;
+        if(cmd.type==='next' || cmd.type==='skip'){
+          if(nowPlaying) skipSong(); else if(queue.length) playNextFromQueue();
+        } else if(cmd.type==='playpause'){
+          if(nowPlaying) $('ctlPlayPause').click();
+          else if(queue.length) playNextFromQueue();
+        } else if(cmd.type==='playItem' && cmd.item){
+          const it={uid:cmd.item.uid,type:cmd.item.type,id:cmd.item.id,title:cmd.item.title,sub:cmd.item.sub,thumbnail:cmd.item.thumbnail,duration:cmd.item.duration,path:cmd.item.uri||''};
+          if(nowPlaying && scoringFor && Native && !scoreErrorMsg){ pendingPlayItem=it; Native.stopScoring('skip'); }
+          else playNow(it);
+        }
+        roomDirty = true;
+      }
+    }
+  }catch(e){ /* offline: antrean lokal tetap jalan */ }
+  roomSyncBusy = false;
+}
+setInterval(roomSync, 3000);
+
 /* ---------- Mulai ---------- */
 renderModes();
 renderContent();
@@ -1678,6 +1792,7 @@ renderQueue();
 refreshStatus();
 $('updateVersionLabel').textContent = 'KaraokeKu ' + APP_VERSION_NAME;
 setTimeout(()=>checkUpdate(false), 1200);
+setTimeout(roomSync, 800);
 if(Native){
   let p={}; try{ p=JSON.parse(Native.getPermissions()); }catch(e){}
   if(!p.mic){ renderPerms(); renderQr(); $('permOverlay').hidden=false; }
