@@ -5,10 +5,10 @@ module.exports = (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({
-    versionCode: 2,
-    versionName: '0.1.1',
-    notes: 'Pencarian lagu diperbaiki: hasil karaoke tampil sebagai daftar di dalam aplikasi. Kategori bisa dibatalkan dan kolom pencarian bisa dikosongkan. Ada cek update otomatis.',
+    versionCode: 3,
+    versionName: '0.1.2',
+    notes: 'Pencarian diperkuat: dicari dari perangkatmu sendiri dengan coba ulang otomatis, judul lagu persis diutamakan, daftar hasil langsung terlihat.',
     apkUrl: 'https://karaokeku-delta.vercel.app/api/apk',
-    sha256: '8a97e3a6f5d483b725d147188bc78051bf5112656e7b8af149709ff6d3c9ad68'
+    sha256: 'ba9eff1658b129d24313837da90cff7130d5ad90917c70fc606492dd0d960024'
   });
 };

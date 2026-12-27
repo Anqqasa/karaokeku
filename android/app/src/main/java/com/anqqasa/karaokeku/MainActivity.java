@@ -421,6 +421,22 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void pickFiles() { runOnUiThread(MainActivity.this::pickFiles); }
 
+        /** Pencarian dari IP perangkat ini; server hanya cadangan di JS. */
+        @JavascriptInterface
+        public void searchYouTube(String query, String token) {
+            new Thread(() -> {
+                try {
+                    JSONObject result = SearchNative.search(query);
+                    callJs("window.onNativeSearch && onNativeSearch("
+                            + JSONObject.quote(token) + "," + result + ")");
+                } catch (Exception e) {
+                    callJs("window.onNativeSearchError && onNativeSearchError("
+                            + JSONObject.quote(token) + ","
+                            + JSONObject.quote(String.valueOf(e.getMessage())) + ")");
+                }
+            }, "karaokeku-search").start();
+        }
+
         @JavascriptInterface
         public void downloadUpdate(String url, String sha256) {
             new Thread(() -> downloadAndInstall(url, sha256), "karaokeku-update").start();

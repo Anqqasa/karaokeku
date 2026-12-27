@@ -8,8 +8,8 @@ const CATEGORIES = ['Dangdut','Koplo','Pop Indonesia','Nostalgia','Duet','Religi
 const REMOTE_URL = 'https://karaokeku-delta.vercel.app/?remote=1';
 const SEARCH_API = 'https://karaokeku-delta.vercel.app/api/search?q=';
 const UPDATE_API = 'https://karaokeku-delta.vercel.app/api/update';
-const APP_VERSION_CODE = 2;
-const APP_VERSION_NAME = '0.1.1';
+const APP_VERSION_CODE = 3;
+const APP_VERSION_NAME = '0.1.2';
 let pendingUpdate = null;
 let searchState = {status:'idle', query:'', items:[], error:''};
 
@@ -97,7 +97,14 @@ function renderContent(){
     } else {
       body = `<div class="empty-box"><b>Belum ada lagu</b>Cari lagu dulu untuk mulai. Hasilnya tampil di sini, ketuk lagu pilihanmu untuk diputar atau masuk antrean.</div>`;
     }
-    $('content').innerHTML = `
+    const heroCompact = searchState.status==='done' || searchState.status==='loading';
+    $('content').innerHTML = (heroCompact ? `
+      <div class="hero hero-compact">
+        <div>
+          <p class="label">Mode YouTube</p>
+          <h1>Malam ini <em>nyanyi</em> apa?</h1>
+        </div>
+      </div>` : `
       <div class="hero">
         <div>
           <p class="label">Mode YouTube</p>
@@ -105,7 +112,7 @@ function renderContent(){
           <p>Ketik judul lagu atau penyanyi di atas, lalu tekan Cari. Versi karaokenya dicarikan otomatis dan diputar layar penuh di KaraokeKu.</p>
         </div>
         <img src="panggung-1.jpg" alt="Suasana panggung karaoke">
-      </div>
+      </div>`) + `
       ${body}
       <p class="fineprint">Lagu diputar lewat pemutar resmi YouTube dengan tombol KaraokeKu. Iklan mengikuti YouTube kecuali memakai YouTube Premium.</p>`;
     const ytItem = it => ({type:'youtube', id:it.id, title:it.title, sub:it.channel||'YouTube'});
@@ -156,6 +163,49 @@ function renderContent(){
 function fileItem(f){ return {type:'file', title:f.name.replace(/\.[^.]+$/,''), sub:'File Saya', path:f.path, mime:f.mime||''}; }
 
 /* ---------- Pencarian ---------- */
+/* Jalur utama: jembatan native mencari dari IP perangkat ini (YouTube
+   menolak sebagian IP server untuk query baru). Cadangan: endpoint
+   server, dicoba ulang sekali otomatis sebelum pesan gagal tampil. */
+let searchToken = 0;
+const nativeSearchWaiters = {};
+window.onNativeSearch = function(token, data){
+  const w = nativeSearchWaiters[token]; delete nativeSearchWaiters[token];
+  if(w) w.resolve(data);
+};
+window.onNativeSearchError = function(token, message){
+  const w = nativeSearchWaiters[token]; delete nativeSearchWaiters[token];
+  if(w) w.reject(new Error(message || 'Pencarian perangkat gagal.'));
+};
+function nativeSearch(q){
+  return new Promise((resolve, reject)=>{
+    const token = 's' + (++searchToken) + '-' + Date.now();
+    const timer = setTimeout(()=>{
+      delete nativeSearchWaiters[token];
+      reject(new Error('Pencarian perangkat terlalu lama.'));
+    }, 30000);
+    nativeSearchWaiters[token] = {
+      resolve: d=>{ clearTimeout(timer); resolve(d); },
+      reject: e=>{ clearTimeout(timer); reject(e); }
+    };
+    Native.searchYouTube(q, token);
+  });
+}
+function serverSearchOnce(q){
+  const ctrl = ('AbortController' in window) ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(()=>ctrl.abort(), 30000) : null;
+  return fetch(SEARCH_API + encodeURIComponent(q), ctrl ? {signal:ctrl.signal} : {})
+    .then(r=>r.json().then(d=>({ok:r.ok, d})))
+    .then(({ok,d})=>{
+      if(timer) clearTimeout(timer);
+      if(!ok || d.error) throw new Error(d.error || 'Server pencarian bermasalah.');
+      return d;
+    })
+    .catch(e=>{ if(timer) clearTimeout(timer); throw e; });
+}
+function serverSearch(q){
+  return serverSearchOnce(q).catch(()=>new Promise(r=>setTimeout(r,1200))
+    .then(()=>serverSearchOnce(q)));
+}
 function doSearch(){
   const q = $('searchInput').value.trim();
   if(mode==='file'){
@@ -167,23 +217,18 @@ function doSearch(){
   if(!q){ toast('Ketik judul lagu atau penyanyi dulu.'); return; }
   searchState = {status:'loading', query:q, items:[], error:''};
   renderContent();
-  const ctrl = ('AbortController' in window) ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(()=>ctrl.abort(), 20000) : null;
-  fetch(SEARCH_API + encodeURIComponent(q), ctrl ? {signal:ctrl.signal} : {})
-    .then(r=>r.json().then(d=>({ok:r.ok, d})))
-    .then(({ok,d})=>{
-      if(timer) clearTimeout(timer);
+  const primary = (Native && Native.searchYouTube) ? nativeSearch(q) : serverSearch(q);
+  primary
+    .catch(()=> (Native && Native.searchYouTube) ? serverSearch(q) : Promise.reject(new Error('gagal')))
+    .then(d=>{
       if(searchState.query!==q) return;
-      if(!ok || d.error) throw new Error(d.error || 'Server pencarian bermasalah.');
       searchState = {status:'done', query:q, items:Array.isArray(d.items)?d.items:[], error:''};
       renderContent();
     })
-    .catch(e=>{
-      if(timer) clearTimeout(timer);
+    .catch(()=>{
       if(searchState.query!==q) return;
       searchState = {status:'error', query:q, items:[],
-        error: (e && e.name==='AbortError') ? 'Pencarian terlalu lama. Periksa koneksi internet lalu coba lagi.'
-          : 'Tidak bisa mengambil hasil pencarian. Periksa koneksi internet lalu coba lagi.'};
+        error:'Tidak bisa mengambil hasil pencarian. Periksa koneksi internet lalu coba lagi.'};
       renderContent();
     });
 }

@@ -9,7 +9,7 @@ Dua mode saja (Mode TikTok dihapus atas keputusan Panji, 27 Desember 2026):
 
 ## APK Android (bentuk utama)
 
-Source di `android/` (package `com.anqqasa.karaokeku`, versi 0.1.0, minSdk 26, tanpa Google Play Services/Firebase). Cara pasang: unduh `KaraokeKu.apk`, buka di tablet/HP, izinkan pemasangan dari sumber ini bila diminta, lalu pasang. APK basic ditandatangani kunci debug KaraokeKu.
+Source di `android/` (package `com.anqqasa.karaokeku`, versi 0.1.2, minSdk 26, tanpa Google Play Services/Firebase). Cara pasang: unduh `KaraokeKu.apk`, buka di tablet/HP, izinkan pemasangan dari sumber ini bila diminta, lalu pasang. APK basic ditandatangani kunci debug KaraokeKu.
 
 Yang berjalan di APK:
 
@@ -24,7 +24,7 @@ Yang berjalan di APK:
 
 Batas jujur versi basic:
 
-- Pencarian YouTube membuka halaman hasil resmi YouTube di dalam aplikasi (belum YouTube Data API); judul lagu diambil dari oEmbed resmi.
+- Pencarian karaoke dilakukan dari perangkat pengguna lewat jembatan native (IP perangkat) dengan coba ulang otomatis; endpoint server Vercel hanya cadangan karena YouTube menolak sebagian IP server untuk query baru. Belum YouTube Data API.
 - Penghapus vokal belum aktif; nanti worker terpisah (Demucs di laptop/server), bukan di Vercel/tablet.
 - Nilai nyanyian menilai ketepatan/kestabilan nada, belum membandingkan melodi lagu asli. Paling akurat memakai headset/mikrofon terpisah; speaker tablet bisa ikut terbaca meski peredam gema aktif.
 - Sinkronisasi antrean remote HP/laptop belum live; menunggu API/database. Waiting list laptop ditunda atas prioritas Panji.
