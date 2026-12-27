@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>KaraokeKu</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="mainScreen">
+  <header class="topbar">
+    <div class="logo">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      <span>KaraokeKu</span>
+    </div>
+    <label class="searchbox">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <input id="searchInput" type="search" placeholder="Cari judul lagu atau penyanyi" autocomplete="off">
+    </label>
+    <button class="cream-btn" id="searchBtn" type="button">Cari</button>
+    <div class="indicators">
+      <span class="ind" id="indClock">--:--</span>
+      <span class="ind" id="indNet">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 9a15 15 0 0 1 19 0M5.5 12.5a10.5 10.5 0 0 1 13 0M8.6 16a6 6 0 0 1 6.8 0"/><circle cx="12" cy="19" r="1.1" fill="currentColor" stroke="none"/></svg>
+        <span id="indNetText">—</span>
+      </span>
+      <span class="ind" id="indBattery">
+        <svg width="25" height="14" viewBox="0 0 27 14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="1.5" width="21" height="11" rx="3"/><path d="M25 5v4" stroke-linecap="round"/><rect id="battFill" x="3" y="3.5" width="10" height="7" rx="1.6" fill="currentColor" stroke="none"/></svg>
+        <span id="indBatteryText">—</span>
+      </span>
+    </div>
+    <button class="ghost-btn" id="settingsBtn" type="button">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+      <span>Pengaturan</span>
+    </button>
+  </header>
+
+  <div class="modes" role="tablist" aria-label="Pilihan mode karaoke">
+    <button class="mode" data-mode="youtube" type="button">
+      <b><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="m10.5 9.5 4.5 2.5-4.5 2.5z" fill="currentColor" stroke="none"/></svg>YouTube</b>
+      <small>Katalog besar, versi karaoke dicarikan otomatis</small>
+    </button>
+    <button class="mode" data-mode="file" type="button">
+      <b><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>File Saya</b>
+      <small>Tanpa iklan, lagu dari perangkat ini</small>
+    </button>
+  </div>
+
+  <main class="layout">
+    <nav class="cats" aria-label="Kategori lagu">
+      <p class="label">Kategori</p>
+      <div id="catList"></div>
+    </nav>
+    <section class="center" id="content"></section>
+    <aside class="side">
+      <section class="panel queue-panel">
+        <div class="queue-head"><p class="label">Antrean lagu</p><span id="queueCount"></span></div>
+        <div class="now-box">
+          <small>Sedang diputar</small>
+          <b id="queueNowTitle">Belum ada lagu</b>
+          <span id="queueNowSub">Pilih lagu untuk mulai menyanyi.</span>
+        </div>
+        <div class="queue-controls">
+          <button class="ghost-btn" id="skipBtn" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>Lewati
+          </button>
+          <button class="cream-btn" id="nextBtn" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>Putar Berikutnya
+          </button>
+        </div>
+        <ol class="queue-list" id="queueList"></ol>
+        <p class="fineprint" id="queueEmpty">Antrean kosong. Lagu YouTube dan File Saya boleh antre campur.</p>
+      </section>
+      <section class="panel">
+        <p class="label">Penilaian otomatis</p>
+        <p class="panel-text">Begitu lagu diputar, KaraokeKu otomatis mendengar dan menilai nyanyianmu. Lagu selesai, nilai langsung tampil di tengah layar, lalu antrean lanjut sendiri.</p>
+        <p class="fineprint">Paling akurat memakai headset atau mikrofon terpisah. Bila hanya speaker tablet, peredam gema membantu, tetapi suara musik tetap bisa ikut terbaca.</p>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<!-- Pemutar layar penuh -->
+<div class="stage" id="stage" hidden>
+  <div class="stage-media" id="stageMedia"></div>
+  <div class="stage-top" id="stageTop">
+    <div class="stage-title"><small id="stageSource">YouTube</small><b id="stageTitle">—</b></div>
+    <div class="indicators stage-ind">
+      <span class="ind" id="stageClock">--:--</span>
+      <span class="ind" id="stageNet">—</span>
+      <span class="ind" id="stageBattery">—</span>
+    </div>
+  </div>
+  <div class="score-chip" id="scoreChip" hidden>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    <span id="scoreChipText">Menilai…</span>
+    <span class="chip-meter"><i id="chipLevel"></i></span>
+  </div>
+  <div class="next-marquee" id="nextMarquee">
+    <span class="next-label">Selanjutnya</span>
+    <div class="marquee-track"><span id="marqueeText">Antrean kosong, pilih lagu berikutnya.</span></div>
+  </div>
+  <div class="stage-controls" id="stageControls">
+    <button class="ctl" id="ctlBack" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg><span>Kembali</span>
+    </button>
+    <button class="ctl main" id="ctlPlayPause" type="button">
+      <svg id="ctlPlayIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg><span id="ctlPlayLabel">Jeda</span>
+    </button>
+    <button class="ctl" id="ctlSkip" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg><span>Lewati</span>
+    </button>
+    <button class="ctl" id="ctlNext" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg><span>Berikutnya</span>
+    </button>
+    <button class="ctl" id="ctlQueue" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Antrean</span>
+    </button>
+    <label class="ctl vol">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" stroke-linecap="round"/></svg>
+      <input id="ctlVolume" type="range" min="0" max="100" value="80" aria-label="Volume">
+    </label>
+  </div>
+  <aside class="stage-queue" id="stageQueue" hidden>
+    <div class="queue-head"><p class="label">Antrean lagu</p><button class="ghost-btn" id="closeStageQueue" type="button">Tutup</button></div>
+    <ol class="queue-list" id="stageQueueList"></ol>
+    <p class="fineprint" id="stageQueueEmpty">Antrean kosong.</p>
+  </aside>
+
+  <!-- Nilai akhir di tengah layar, di atas video -->
+  <div class="score-overlay" id="scoreOverlay" hidden>
+    <div class="score-card">
+      <svg class="hands" width="54" height="40" viewBox="0 0 54 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 34c-5-2-8-7-8-13V11a3 3 0 0 1 6 0V8a3 3 0 0 1 6 0v9c0 6-1 12-4 17z"/>
+        <path d="M40 34c5-2 8-7 8-13V11a3 3 0 0 0-6 0V8a3 3 0 0 0-6 0v9c0 6 1 12 4 17z"/>
+        <path d="M24 4l1.5 3M30 4l-1.5 3M27 2v4"/>
+      </svg>
+      <p class="label" id="scoreSongLabel">Nilai nyanyianmu</p>
+      <div class="score-number" id="scoreNumber">0</div>
+      <h2 id="scoreTitle">—</h2>
+      <p class="score-song" id="scoreSong"></p>
+      <div class="score-rows">
+        <div><span>Ketepatan nada</span><b id="scorePitch">0</b></div>
+        <div><span>Kestabilan nada</span><b id="scoreStability">0</b></div>
+        <div><span>Keaktifan bernyanyi</span><b id="scoreActivity">0</b></div>
+      </div>
+      <p class="fineprint" id="scoreNote"></p>
+      <p class="countdown" id="scoreCountdown"></p>
+    </div>
+  </div>
+</div>
+
+<!-- Pengaturan & izin -->
+<div class="perm-overlay" id="permOverlay" hidden>
+  <div class="perm-card" role="dialog" aria-modal="true">
+    <div class="perm-head">
+      <div>
+        <p class="label">Pengaturan</p>
+        <h2>Izin &amp; QR Remote</h2>
+        <p class="perm-sub">Hanya izin yang benar-benar dibutuhkan karaoke. Tidak ada kamera, lokasi, atau kontak.</p>
+      </div>
+      <button class="ghost-btn" id="closePerm" type="button">Tutup</button>
+    </div>
+    <div class="perm-list" id="permList"></div>
+    <div class="qr-section" id="qrSection">
+      <p class="label">QR Remote</p>
+      <h3>Scan untuk membuka remote di HP</h3>
+      <div class="qr-box" id="qrBox"></div>
+      <p class="qr-url" id="qrUrl"></p>
+      <p class="fineprint">Browser di HP hanya untuk remote. Sinkronisasi antrean remote ke aplikasi ini menyusul saat API dan database aktif.</p>
+    </div>
+  </div>
+</div>
+
+<div class="choose-overlay" id="chooseOverlay" hidden>
+  <div class="choose-card">
+    <p class="label">Lagu dipilih</p>
+    <h2 id="chooseTitle">—</h2>
+    <button class="primary-btn" id="choosePlay" type="button">Putar sekarang</button>
+    <button class="cream-btn wide" id="chooseQueue" type="button">Tambah ke antrean</button>
+    <button class="ghost-btn wide" id="chooseCancel" type="button">Batal</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="qrcode.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="app.js"></script>
+</body>
+</html>

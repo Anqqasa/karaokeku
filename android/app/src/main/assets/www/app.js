@@ -1,0 +1,524 @@
+'use strict';
+/* KaraokeKu APK — layar utama tablet/HP/TV.
+   Tanpa data contoh: kosong tampil kosong. Dua mode: YouTube + File Saya.
+   Penilaian otomatis per lagu mengikuti antrean. */
+const $ = id => document.getElementById(id);
+const Native = window.KaraokeNative || null;
+const CATEGORIES = ['Dangdut','Koplo','Pop Indonesia','Nostalgia','Duet','Religi','Daerah','Anak'];
+const REMOTE_URL = 'https://karaokeku-delta.vercel.app/?remote=1';
+
+let mode = localStorage.getItem('kk-mode') || 'youtube';
+let category = '';
+let queue = JSON.parse(localStorage.getItem('kk-queue') || '[]');
+let files = JSON.parse(localStorage.getItem('kk-files') || '[]');
+let nowPlaying = null;
+let pendingChoice = null;
+let ytPlayer = null, ytReady = false, ytApiReady = false;
+let fileEl = null;
+let scoringFor = null;      // lagu yang sedang dinilai
+let scoreTimer = null, scoreCountdownInt = null;
+let uiTimer = null;
+let toastTimer = null;
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function save(){localStorage.setItem('kk-queue',JSON.stringify(queue));localStorage.setItem('kk-files',JSON.stringify(files));localStorage.setItem('kk-mode',mode);}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4200);}
+
+/* ---------- Indikator native ---------- */
+function refreshStatus(){
+  let st = null;
+  try{ if(Native) st = JSON.parse(Native.getStatus()); }catch(e){}
+  if(!st){
+    const d=new Date();
+    st={clock:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),
+        battery:-1,charging:false,online:navigator.onLine,netLabel:navigator.onLine?'Online':'Offline'};
+  }
+  $('indClock').textContent = st.clock;
+  $('stageClock').textContent = st.clock;
+  $('indNetText').textContent = st.netLabel;
+  $('stageNet').textContent = st.netLabel;
+  const batt = st.battery>=0 ? st.battery+'%'+(st.charging?' ⚡':'') : '—';
+  $('indBatteryText').textContent = batt;
+  $('stageBattery').textContent = batt;
+  if(st.battery>=0) $('battFill').setAttribute('width', Math.max(1, Math.round(17*st.battery/100)));
+}
+setInterval(refreshStatus, 5000);
+
+/* ---------- Mode & kategori ---------- */
+function renderModes(){
+  document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('on', b.dataset.mode===mode));
+  $('catList').innerHTML = CATEGORIES.map((c,i)=>
+    `<button class="cat ${category===c?'on':''}" data-cat="${esc(c)}" type="button"><i>${String(i+1).padStart(2,'0')}</i>${esc(c)}</button>`).join('');
+  document.querySelectorAll('.cat').forEach(b=>b.onclick=()=>{
+    category = category===b.dataset.cat ? '' : b.dataset.cat;
+    if(category){ $('searchInput').value = category; }
+    renderModes(); renderContent();
+    if(category && mode==='youtube') doSearch();
+  });
+}
+document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;save();renderModes();renderContent();});
+
+function renderContent(){
+  if(mode==='youtube'){
+    $('content').innerHTML = `
+      <div class="hero">
+        <div>
+          <p class="label">Mode YouTube</p>
+          <h1>Malam ini <em>nyanyi</em> apa?</h1>
+          <p>Ketik judul lagu atau penyanyi di atas, lalu tekan Cari. Versi karaokenya dicarikan otomatis dan diputar layar penuh di KaraokeKu.</p>
+        </div>
+        <img src="panggung-1.jpg" alt="Suasana panggung karaoke">
+      </div>
+      <div class="empty-box"><b>Belum ada lagu</b>Cari lagu dulu untuk mulai. Hasil pencarian YouTube dibuka di dalam aplikasi, ketuk video karaoke pilihanmu.</div>
+      <p class="fineprint">Lagu diputar lewat pemutar resmi YouTube dengan tombol KaraokeKu. Iklan mengikuti YouTube kecuali memakai YouTube Premium.</p>`;
+  } else {
+    const rows = files.map((f,i)=>`
+      <div class="row">
+        <span class="num">${String(i+1).padStart(2,'0')}</span>
+        <div><b class="title">${esc(f.name)}</b><small>File di perangkat ini · tanpa iklan</small>
+        <div style="margin-top:6px"><span class="tag own">File Saya</span></div></div>
+        <div class="row-actions">
+          <button class="play-btn" data-play-file="${i}" type="button">Putar</button>
+          <button class="add-btn" data-queue-file="${i}" type="button">+ Antrean</button>
+          <button class="add-btn" data-remove-file="${i}" type="button">Hapus</button>
+        </div>
+      </div>`).join('');
+    $('content').innerHTML = `
+      <div class="hero">
+        <div>
+          <p class="label">Mode File Saya</p>
+          <h1>Koleksi <em>lagumu</em> sendiri</h1>
+          <p>Lagu dari file perangkat ini, pasti tanpa iklan dan bisa diputar offline.</p>
+        </div>
+        <img src="panggung-1.jpg" alt="Suasana panggung karaoke">
+      </div>
+      <button class="upload" id="addFileBtn" type="button">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#E86A2C" stroke-width="1.8" stroke-linecap="round"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <span><b>Tambah file lagu</b><small>Pilih MP3/MP4 dari perangkat. File disalin ke KaraokeKu agar tetap ada.</small></span>
+      </button>
+      ${files.length ? rows : '<div class="empty-box"><b>Koleksi masih kosong</b>Belum ada file lagu. Tekan Tambah file lagu untuk memasukkan lagumu.</div>'}
+      <p class="fineprint">Penghapus vokal untuk file yang masih bervokal belum aktif di versi ini; prosesnya nanti di worker terpisah, bukan di tablet.</p>`;
+    $('addFileBtn').onclick = ()=>{ if(Native) Native.pickFiles(); else toast('Pemilih file hanya ada di aplikasi KaraokeKu.'); };
+    document.querySelectorAll('[data-play-file]').forEach(b=>b.onclick=()=>playNow(fileItem(files[+b.dataset.playFile])));
+    document.querySelectorAll('[data-queue-file]').forEach(b=>b.onclick=()=>addQueue(fileItem(files[+b.dataset.queueFile])));
+    document.querySelectorAll('[data-remove-file]').forEach(b=>b.onclick=()=>{
+      files.splice(+b.dataset.removeFile,1); save(); renderContent(); toast('File dihapus dari koleksi KaraokeKu.');
+    });
+  }
+}
+function fileItem(f){ return {type:'file', title:f.name.replace(/\.[^.]+$/,''), sub:'File Saya', path:f.path, mime:f.mime||''}; }
+
+/* ---------- Pencarian ---------- */
+function doSearch(){
+  const q = $('searchInput').value.trim();
+  if(mode==='file'){
+    const hit = files.findIndex(f=>f.name.toLowerCase().includes(q.toLowerCase()));
+    if(q && hit>=0) playNow(fileItem(files[hit]));
+    else toast(q ? 'Tidak ada file yang cocok. Tambah file dulu atau ganti kata cari.' : 'Ketik judul file lagumu.');
+    return;
+  }
+  if(!q){ toast('Ketik judul lagu atau penyanyi dulu.'); return; }
+  if(Native) Native.openYouTubeSearch(q);
+  else window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q+' karaoke'),'_blank');
+}
+$('searchBtn').onclick = doSearch;
+$('searchInput').addEventListener('keydown', e=>{ if(e.key==='Enter') doSearch(); });
+
+window.onYouTubeChosen = function(id){
+  pendingChoice = {type:'youtube', id:id, title:'Lagu YouTube', sub:'YouTube'};
+  $('chooseTitle').textContent = 'Memuat judul lagu…';
+  $('chooseOverlay').hidden = false;
+  fetch('https://www.youtube.com/oembed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id)+'&format=json')
+    .then(r=>r.json()).then(d=>{
+      if(pendingChoice && pendingChoice.id===id){
+        pendingChoice.title = d.title || pendingChoice.title;
+        pendingChoice.sub = d.author_name || 'YouTube';
+        $('chooseTitle').textContent = pendingChoice.title;
+      }
+    }).catch(()=>{ $('chooseTitle').textContent = 'Lagu YouTube'; });
+};
+$('choosePlay').onclick = ()=>{ const it=pendingChoice; pendingChoice=null; $('chooseOverlay').hidden=true; if(it) playNow(it); };
+$('chooseQueue').onclick = ()=>{ const it=pendingChoice; pendingChoice=null; $('chooseOverlay').hidden=true; if(it) addQueue(it); };
+$('chooseCancel').onclick = ()=>{ pendingChoice=null; $('chooseOverlay').hidden=true; };
+
+window.onFilesPicked = function(list){
+  if(!list || !list.length){ toast('Tidak ada file yang ditambahkan.'); return; }
+  list.forEach(f=>files.push(f));
+  save(); mode='file'; renderModes(); renderContent();
+  toast(list.length+' file ditambahkan ke File Saya.');
+};
+
+/* ---------- Antrean ---------- */
+function addQueue(item){
+  queue.push(item); save(); renderQueue();
+  toast('Masuk antrean: '+item.title);
+}
+function renderQueue(){
+  $('queueCount').textContent = queue.length ? queue.length+' lagu menunggu' : '';
+  $('queueEmpty').hidden = queue.length>0;
+  $('stageQueueEmpty').hidden = queue.length>0;
+  const html = queue.map((q,i)=>`
+    <li class="qitem"><i>${i+1}</i>
+      <div><b>${esc(q.title)}</b><span>${q.type==='youtube'?'YouTube':'File Saya'}${q.sub&&q.sub!=='YouTube'&&q.sub!=='File Saya'?' · '+esc(q.sub):''}</span></div>
+      <button class="qremove" data-qremove="${i}" type="button">Hapus</button>
+    </li>`).join('');
+  $('queueList').innerHTML = html;
+  $('stageQueueList').innerHTML = html;
+  document.querySelectorAll('[data-qremove]').forEach(b=>b.onclick=()=>{
+    queue.splice(+b.dataset.qremove,1); save(); renderQueue();
+  });
+  $('queueNowTitle').textContent = nowPlaying ? nowPlaying.title : 'Belum ada lagu';
+  $('queueNowSub').textContent = nowPlaying
+    ? (nowPlaying.type==='youtube'?'YouTube':'File Saya')+' · penilaian otomatis berjalan'
+    : 'Pilih lagu untuk mulai menyanyi.';
+  updateMarquee();
+}
+function updateMarquee(){
+  const next = queue[0];
+  $('marqueeText').textContent = next
+    ? next.title + (next.sub && next.sub!=='YouTube' && next.sub!=='File Saya' ? ' — ' + next.sub : '') + '   •   '
+    : 'Antrean kosong, pilih lagu berikutnya.';
+}
+
+/* ---------- Panggung layar penuh ---------- */
+window.onYouTubeIframeAPIReady = function(){ ytApiReady = true; };
+function showStage(item){
+  $('stage').hidden = false;
+  $('stageTitle').textContent = item.title;
+  $('stageSource').textContent = item.type==='youtube' ? 'YouTube' : 'File Saya';
+  $('scoreOverlay').hidden = true;
+  showUi();
+  refreshStatus();
+}
+function hideStage(){
+  stopPlayers();
+  $('stage').hidden = true;
+  nowPlaying = null; scoringFor = null;
+  renderQueue();
+}
+function stopPlayers(){
+  if(ytPlayer && ytReady){ try{ ytPlayer.stopVideo(); }catch(e){} }
+  if(fileEl){ try{ fileEl.pause(); }catch(e){} }
+  $('stageMedia').innerHTML = '';
+  ytPlayer = null; ytReady = false; fileEl = null;
+}
+function playNow(item){
+  clearScoreTimers();
+  nowPlaying = item;
+  showStage(item);
+  renderQueue();
+  if(item.type==='youtube') playYouTube(item);
+  else playFile(item);
+}
+function playYouTube(item){
+  $('stageMedia').innerHTML = '<div id="ytMount"></div>';
+  const create = ()=>{
+    ytPlayer = new YT.Player('ytMount', {
+      width:'100%', height:'100%', videoId:item.id,
+      playerVars:{controls:0, fs:0, rel:0, iv_load_policy:3, playsinline:1, autoplay:1, modestbranding:1},
+      events:{
+        onReady:e=>{ ytReady=true; e.target.setVolume(+$('ctlVolume').value); e.target.playVideo(); },
+        onStateChange:e=>{
+          if(e.data===YT.PlayerState.PLAYING){ setPlayIcon(true); startScoringOnce(); }
+          else if(e.data===YT.PlayerState.PAUSED){ setPlayIcon(false); if(Native) Native.pauseScoring(); }
+          else if(e.data===YT.PlayerState.ENDED){ onSongEnded(); }
+        },
+        onError:()=>toast('Video ini tidak bisa diputar di dalam aplikasi. Coba video karaoke lain.')
+      }
+    });
+  };
+  if(ytApiReady && window.YT && YT.Player) create();
+  else {
+    const wait = setInterval(()=>{ if(window.YT && YT.Player){ clearInterval(wait); ytApiReady=true; create(); } }, 300);
+    setTimeout(()=>clearInterval(wait), 15000);
+  }
+}
+function playFile(item){
+  const isVideo = (item.mime||'').startsWith('video');
+  const src = 'file://' + item.path;
+  $('stageMedia').innerHTML = isVideo
+    ? `<video id="filePlayer" src="${esc(src)}" autoplay playsinline></video>`
+    : `<div class="audio-backdrop"><img src="panggung-1.jpg" alt=""><h2>${esc(item.title)}</h2><p>File Saya · tanpa iklan</p></div><audio id="filePlayer" src="${esc(src)}" autoplay></audio>`;
+  fileEl = $('filePlayer');
+  fileEl.volume = $('ctlVolume').value/100;
+  fileEl.addEventListener('playing', ()=>{ setPlayIcon(true); startScoringOnce(); });
+  fileEl.addEventListener('pause', ()=>{ setPlayIcon(false); if(Native && !fileEl.ended) Native.pauseScoring(); });
+  fileEl.addEventListener('ended', onSongEnded);
+  fileEl.play().catch(()=>toast('File tidak bisa diputar. Format mungkin tidak didukung.'));
+}
+function setPlayIcon(playing){
+  $('ctlPlayIcon').innerHTML = playing
+    ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>'
+    : '<path d="M8 5v14l11-7z"/>';
+  $('ctlPlayLabel').textContent = playing ? 'Jeda' : 'Putar';
+}
+function isPlaying(){
+  if(nowPlaying && nowPlaying.type==='youtube' && ytPlayer && ytReady)
+    return ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
+  if(fileEl) return !fileEl.paused;
+  return false;
+}
+$('ctlPlayPause').onclick = ()=>{
+  if(!nowPlaying) return;
+  if(nowPlaying.type==='youtube' && ytPlayer && ytReady){
+    isPlaying() ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+  } else if(fileEl){
+    fileEl.paused ? fileEl.play() : fileEl.pause();
+  }
+  showUi();
+};
+$('ctlVolume').addEventListener('input', e=>{
+  const v = +e.target.value;
+  if(ytPlayer && ytReady) ytPlayer.setVolume(v);
+  if(fileEl) fileEl.volume = v/100;
+});
+$('ctlBack').onclick = ()=>{
+  if(scoringFor && Native) Native.stopScoring('cancel');
+  scoringFor = null;
+  hideStage();
+};
+$('ctlQueue').onclick = ()=>{ $('stageQueue').hidden = !$('stageQueue').hidden; showUi(); };
+$('closeStageQueue').onclick = ()=>{ $('stageQueue').hidden = true; };
+$('stage').addEventListener('click', e=>{
+  if(e.target.closest('.stage-controls') || e.target.closest('.stage-queue') || e.target.closest('.score-overlay')) return;
+  $('stage').classList.contains('hide-ui') ? showUi() : hideUiSoon(600);
+});
+function showUi(){
+  $('stage').classList.remove('hide-ui');
+  clearTimeout(uiTimer);
+  uiTimer = setTimeout(()=>$('stage').classList.add('hide-ui'), 4000);
+}
+function hideUiSoon(ms){ clearTimeout(uiTimer); uiTimer=setTimeout(()=>$('stage').classList.add('hide-ui'), ms); }
+
+/* ---------- Penilaian otomatis per lagu ---------- */
+function startScoringOnce(){
+  if(!nowPlaying || scoringFor===nowPlaying) { if(Native) Native.resumeScoring(); return; }
+  scoringFor = nowPlaying;
+  $('scoreChip').hidden = false;
+  $('scoreChipText').textContent = 'Kalibrasi suara ruangan…';
+  if(Native) Native.startScoring(nowPlaying.title);
+  else $('scoreChipText').textContent = 'Penilaian hanya di aplikasi';
+}
+window.onScoreLive = function(d){
+  $('scoreChip').hidden = false;
+  $('chipLevel').style.width = Math.round((d.level||0)*100)+'%';
+  $('scoreChipText').textContent = d.calibrating
+    ? 'Kalibrasi suara ruangan…'
+    : (d.note ? 'Menilai · nada '+d.note : 'Menilai nyanyianmu…');
+};
+window.onScoreError = function(msg){
+  $('scoreChip').hidden = true;
+  scoringFor = null;
+  toast(msg);
+};
+function onSongEnded(){
+  if(Native && scoringFor) Native.stopScoring('ended');
+  else finishSong(null);
+}
+function skipSong(){
+  if(!nowPlaying){
+    if(queue.length) playNextFromQueue();
+    else toast('Belum ada lagu yang diputar.');
+    return;
+  }
+  if(Native && scoringFor) Native.stopScoring('skip');
+  else finishSong(null);
+}
+$('ctlSkip').onclick = skipSong;
+$('ctlNext').onclick = skipSong;
+$('skipBtn').onclick = skipSong;
+$('nextBtn').onclick = ()=>{
+  if(nowPlaying) skipSong();
+  else if(queue.length) playNextFromQueue();
+  else toast('Antrean kosong. Pilih lagu dulu.');
+};
+window.onScoreResult = function(result){
+  const wasSkip = result.reason==='skip';
+  const wasCancel = result.reason==='cancel';
+  scoringFor = null;
+  $('scoreChip').hidden = true;
+  if(wasCancel){ return; }
+  if(wasSkip && !result.enough){
+    toast('Lagu dilewati. Nyanyian terlalu singkat untuk dinilai ('+result.voicedSeconds+' detik terdengar).');
+    finishSong(null);
+    return;
+  }
+  showScore(result, wasSkip);
+};
+function finishSong(){
+  stopPlayers();
+  nowPlaying = null;
+  if(queue.length) playNextFromQueue();
+  else { hideStage(); }
+  renderQueue();
+}
+function playNextFromQueue(){
+  const next = queue.shift();
+  save();
+  if(next) playNow(next);
+  renderQueue();
+}
+function clearScoreTimers(){
+  clearTimeout(scoreTimer); clearInterval(scoreCountdownInt);
+  scoreTimer = null; scoreCountdownInt = null;
+}
+function showScore(result, wasSkip){
+  stopPlayers();
+  const finishedTitle = result.title || (nowPlaying ? nowPlaying.title : '');
+  nowPlaying = null;
+  renderQueue();
+  $('stage').hidden = false;
+  $('scoreOverlay').hidden = false;
+  $('stage').classList.remove('hide-ui');
+  $('scoreSongLabel').textContent = wasSkip ? 'Nilai sementara lagu ini' : 'Nilai nyanyianmu';
+  $('scoreSong').textContent = finishedTitle;
+  $('scorePitch').textContent = result.pitch;
+  $('scoreStability').textContent = result.stability;
+  $('scoreActivity').textContent = result.activity;
+  $('scoreTitle').textContent =
+    result.score>=90 ? 'Luar biasa, bintang panggung!' :
+    result.score>=75 ? 'Hebat, nyanyianmu mantap!' :
+    result.score>=55 ? 'Bagus, terus berlatih!' :
+    result.score>=35 ? 'Semangat, lagu berikutnya pasti lebih baik!' :
+                        'Terus menyanyi, yang penting berani!';
+  $('scoreNote').textContent =
+    'Nilai dari ketepatan dan kestabilan nada selama lagu ini' +
+    (result.aec ? ', peredam gema aktif' : '') +
+    '. Belum dibandingkan dengan melodi lagu aslinya. Paling akurat memakai headset.';
+  // Angka hitung naik di tengah layar
+  const target = result.score, started = Date.now();
+  const tick = ()=>{
+    const p = Math.min(1, (Date.now()-started)/1400);
+    $('scoreNumber').textContent = Math.round(target * (1-Math.pow(1-p,3)));
+    if(p<1) requestAnimationFrame(tick);
+  };
+  tick();
+  applause(result.score);
+
+  clearScoreTimers();
+  if(queue.length){
+    let remain = 7;
+    $('scoreCountdown').textContent = 'Lagu berikutnya mulai dalam '+remain+' detik · sentuh layar untuk lanjut sekarang';
+    scoreCountdownInt = setInterval(()=>{
+      remain--;
+      if(remain>0) $('scoreCountdown').textContent = 'Lagu berikutnya mulai dalam '+remain+' detik · sentuh layar untuk lanjut sekarang';
+    }, 1000);
+    scoreTimer = setTimeout(advanceAfterScore, 7000);
+  } else {
+    $('scoreCountdown').textContent = 'Antrean habis. Sentuh layar untuk kembali memilih lagu.';
+  }
+}
+function advanceAfterScore(){
+  clearScoreTimers();
+  $('scoreOverlay').hidden = true;
+  if(queue.length) playNextFromQueue();
+  else hideStage();
+}
+$('scoreOverlay').addEventListener('click', advanceAfterScore);
+
+/* Tepuk tangan sintesis lokal (WebAudio), intensitas mengikuti nilai. */
+let audioCtx = null;
+function applause(score){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const ctx = audioCtx, now = ctx.currentTime;
+    const claps = score>=90 ? 90 : score>=75 ? 60 : score>=55 ? 36 : score>=35 ? 18 : 8;
+    const spread = score>=90 ? 3.4 : score>=75 ? 2.6 : score>=55 ? 1.8 : 1.1;
+    const gain = score>=55 ? 0.5 : 0.28;
+    for(let i=0;i<claps;i++){
+      const t = now + Math.random()*spread + (i%7)*0.02;
+      const dur = 0.07 + Math.random()*0.05;
+      const buffer = ctx.createBuffer(1, ctx.sampleRate*dur, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for(let j=0;j<data.length;j++) data[j] = (Math.random()*2-1) * Math.pow(1-j/data.length, 2.2);
+      const src = ctx.createBufferSource(); src.buffer = buffer;
+      const filter = ctx.createBiquadFilter(); filter.type='bandpass';
+      filter.frequency.value = 1200 + Math.random()*900; filter.Q.value = 1.1;
+      const g = ctx.createGain(); g.gain.value = gain * (0.5+Math.random()*0.7);
+      src.connect(filter); filter.connect(g); g.connect(ctx.destination);
+      src.start(t);
+    }
+    if(score<35){ // bunyi penyemangat lembut, tanpa mengejek
+      [523.25, 659.25].forEach((f,i)=>{
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.frequency.value = f; osc.type='sine';
+        g.gain.setValueAtTime(0.0001, now+i*0.22);
+        g.gain.exponentialRampToValueAtTime(0.12, now+i*0.22+0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, now+i*0.22+0.5);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(now+i*0.22); osc.stop(now+i*0.22+0.55);
+      });
+    }
+  }catch(e){}
+}
+
+/* ---------- Pengaturan, izin, QR ---------- */
+const PERMS = [
+  {key:'mic', name:'Mikrofon', desc:'Mendengar nyanyian untuk penilaian otomatis. Suara diproses di perangkat ini saja, tidak diunggah.',
+   icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
+  {key:'files', name:'File lagu', desc:'Memilih file MP3/MP4 dari perangkat untuk Mode File Saya. Hanya file yang kamu pilih.',
+   icon:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'},
+  {key:'notif', name:'Notifikasi', desc:'Memberi kabar bila proses penghapus vokal selesai atau giliran antreanmu tiba.',
+   icon:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>'},
+  {key:'keepAwake', name:'Layar tetap menyala', desc:'Layar tidak mati di tengah lagu selama KaraokeKu terbuka.',
+   icon:'<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/>'},
+  {key:'fullscreen', name:'Layar penuh selalu', desc:'KaraokeKu selalu memakai seluruh layar tanpa bilah status. Tidak ada pilihan untuk mematikan.',
+   icon:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'},
+  {key:'storage', name:'Penyimpanan di perangkat', desc:'Menyimpan koleksi file, antrean, dan mode terakhir di perangkat ini.',
+   icon:'<ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v13c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-13"/><path d="M4 12c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8"/>'}
+];
+function renderPerms(){
+  let p = {};
+  try{ if(Native) p = JSON.parse(Native.getPermissions()); }catch(e){}
+  $('permList').innerHTML = PERMS.map(item=>{
+    let status, cls='', action='';
+    if(item.key==='mic'){ status=p.mic?'Diizinkan':'Belum diizinkan'; cls=p.mic?'ok':'bad';
+      if(!p.mic) action=`<button class="cream-btn perm-action" data-perm="mic" type="button">Izinkan</button>`; }
+    else if(item.key==='notif'){ status=p.notif?'Diizinkan':'Belum diizinkan'; cls=p.notif?'ok':'bad';
+      if(!p.notif) action=`<button class="cream-btn perm-action" data-perm="notif" type="button">Izinkan</button>`; }
+    else if(item.key==='files'){ status='Dipilih per file'; action=`<button class="ghost-btn perm-action" data-perm="files" type="button">Pilih file</button>`; }
+    else if(item.key==='keepAwake'){ status=p.keepAwake?'Aktif':'Nonaktif'; cls=p.keepAwake?'ok':'';
+      action=`<button class="ghost-btn perm-action" data-keepawake="${p.keepAwake?'0':'1'}" type="button">${p.keepAwake?'Matikan':'Aktifkan'}</button>`; }
+    else if(item.key==='fullscreen'){ status='Selalu aktif'; cls='ok'; }
+    else { status='Aktif di perangkat'; cls='ok'; }
+    return `<div class="perm-item">
+      <span class="perm-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${item.icon}</svg></span>
+      <div><b>${item.name}</b><small>${item.desc}</small><span class="perm-status ${cls}">${status}</span></div>
+      <div>${action}</div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('[data-perm]').forEach(b=>b.onclick=()=>{ if(Native) Native.requestPermission(b.dataset.perm); });
+  document.querySelectorAll('[data-keepawake]').forEach(b=>b.onclick=()=>{ if(Native) Native.setKeepAwake(b.dataset.keepawake==='1'); });
+}
+window.onPermissionsChanged = function(){ renderPerms(); };
+function renderQr(){
+  const url = Native ? Native.getRemoteUrl() : REMOTE_URL;
+  $('qrUrl').textContent = url;
+  try{
+    const qr = qrcode(0,'M'); qr.addData(url); qr.make();
+    const n = qr.getModuleCount(), cell = 8, size = n*cell;
+    const canvas = document.createElement('canvas'); canvas.width=size; canvas.height=size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle='#F4EAD8'; ctx.fillRect(0,0,size,size);
+    ctx.fillStyle='#0E2A23';
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(qr.isDark(r,c)) ctx.fillRect(c*cell,r*cell,cell,cell);
+    $('qrBox').innerHTML=''; $('qrBox').appendChild(canvas);
+  }catch(e){ $('qrBox').textContent = url; }
+}
+$('settingsBtn').onclick = ()=>{ renderPerms(); renderQr(); $('permOverlay').hidden=false; };
+$('closePerm').onclick = ()=>{ $('permOverlay').hidden=true; };
+window.onAndroidBack = function(){
+  if(!$('permOverlay').hidden){ $('permOverlay').hidden=true; return; }
+  if(!$('chooseOverlay').hidden){ $('chooseOverlay').hidden=true; pendingChoice=null; return; }
+  if(!$('stage').hidden){ $('ctlBack').click(); }
+};
+
+/* ---------- Mulai ---------- */
+renderModes();
+renderContent();
+renderQueue();
+refreshStatus();
+if(Native){
+  let p={}; try{ p=JSON.parse(Native.getPermissions()); }catch(e){}
+  if(!p.mic){ renderPerms(); renderQr(); $('permOverlay').hidden=false; }
+}
