@@ -6,6 +6,50 @@ Sumber lagu dirancang campuran:
 
 - YouTube resmi untuk katalog besar.
 - File karaoke milik pengguna atau sumber berlisensi untuk prioritas tanpa iklan.
+- TikTok untuk pencarian karaoke full (dibuka ke pencarian TikTok).
+
+## Prototipe Basic
+
+Versi pertama yang bisa dicoba ada di root folder ini: `index.html`, `styles.css`, `app.js` (web statis, tanpa framework dan tanpa kunci API).
+
+Yang sudah bisa dicoba:
+
+- Pilihan mode **YouTube**, **File Saya**, dan **TikTok**; mode terakhir diingat di perangkat.
+- Mode YouTube: katalog contoh lagu karaoke Indonesia bisa dicari dan difilter kategori. Lagu yang ID videonya terverifikasi diputar lewat pemutar resmi YouTube di halaman; lagu lain dibukakan pencarian karaokenya di YouTube. Kata "karaoke" tidak ditampilkan di kolom cari.
+- Mode File Saya: tambah file audio/video dari perangkat, langsung bisa diputar di halaman dan masuk antrean. File tidak diunggah ke server.
+- Mode TikTok: pencarian diteruskan ke halaman pencarian TikTok (tab baru) dengan tambahan kata karaoke full di belakang layar.
+- Antrean campur dari tiga mode dengan tanda sumber, tombol Lewati dan Putar Berikutnya.
+- Penilaian nyanyian: mikrofon mendengar suara, nada dideteksi lokal di perangkat (Web Audio API), nilai akhir 0–100 dari ketepatan nada, kestabilan, dan keaktifan bernyanyi. Suara tidak diunggah. Mikrofon hanya jalan di HTTPS/localhost.
+
+Batas jujur prototipe Basic:
+
+- Katalog YouTube masih contoh kurasi, belum pencarian YouTube sungguhan (butuh YouTube Data API).
+- Penghapus vokal belum aktif. Nanti diproses worker terpisah (Demucs di laptop/server), bukan di Vercel/tablet.
+- Nilai nyanyian masih basic: menilai nada dan kestabilan, belum membandingkan melodi lagu asli.
+- QR Remote ada di panel Pengaturan/Izin (tombol QR Remote di header membuka panel langsung ke bagian QR): QR besar dibuat lokal di perangkat (pustaka qrcode-generator berlisensi MIT di `assets/qrcode.js`, tanpa layanan QR pihak ketiga) dan mengarah ke alamat aplikasi yang sedang dibuka ditambah `?remote=1`. Memindai QR membuka KaraokeKu di HP; antrean HP belum tersinkron ke layar utama sampai API/database aktif.
+- Database Neon belum dijalankan; fondasinya ada di `db/`.
+
+### Layar penuh, indikator, dan izin
+
+- KaraokeKu **selalu layar penuh** dan tidak ada tombol/pilihan untuk mematikannya. Browser melarang layar penuh otomatis tanpa gestur, jadi aplikasi masuk layar penuh pada sentuhan/klik/tombol pertama pengguna, dan masuk lagi pada interaksi berikutnya bila pengguna keluar (mis. geser tepi layar atau Escape). Geser dari tepi layar bisa memunculkan bilah status sebentar; itu perilaku sistem. Versi terpasang (PWA, `manifest.webmanifest` dengan `display: fullscreen` dan orientasi landscape) langsung layar penuh. APK/native wrapper nanti bisa memakai immersive mode permanen. Belum teruji di MatePad/Galaxy Panji, jadi bilah status tidak dijanjikan hilang di semua perangkat.
+- Indikator sendiri di pojok kanan atas: jam lokal, status koneksi (Online/Offline dan tipe jaringan bila browser memberikannya; nama WiFi/SSID tidak diberikan browser), dan baterai bila Battery API tersedia. Di Brave, Battery API cenderung diblokir demi anti-fingerprinting, jadi persen baterai kemungkinan tidak tampil dan bagian baterai disembunyikan; jam dan koneksi tetap tampil. Tidak ada angka baterai palsu.
+- Panel **Izin KaraokeKu** (tombol Izin di header, ditawarkan saat pertama dibuka) berisi mikrofon, layar penuh selalu, file lagu, notifikasi, layar tetap menyala (Wake Lock), dan penyimpanan offline, lengkap dengan guna dan statusnya. Pop-up izin browser hanya muncul saat tombol tiap izin ditekan. Tidak meminta kamera, lokasi, atau kontak.
+
+### Catatan Brave dan keputusan iklan YouTube
+
+KaraokeKu bisa dibuka di Brave (basis Chromium) dengan deteksi kemampuan dan fallback jujur, tanpa bergantung pada API khusus Chrome. Bila pemutar YouTube/TikTok tampak kosong karena Shields, longgarkan Shields khusus untuk situs KaraokeKu.
+
+Keputusan arsitektur: KaraokeKu **tidak menanam Brave atau add-on pemblokir iklan** untuk menghilangkan iklan YouTube, dan prototipe ini bukan pembuka Brave. Mode YouTube memakai pemutar resmi YouTube. Usaha tanpa iklan dilakukan lewat prioritas hasil yang kemungkinan tanpa iklan, akun YouTube Premium pengguna, dan Mode File Saya/berlisensi yang pasti tanpa iklan.
+
+Prototipe web Basic ini wujud awal untuk dinilai. Bentuk aplikasi Android (APK) adalah tahap berikutnya agar layar penuh permanen (immersive mode), indikator baterai/jam/WiFi native lebih akurat, dan izin native.
+
+Menjalankan lokal:
+
+```bash
+cd karaokeku
+python3 -m http.server 8000
+# buka http://localhost:8000
+```
 
 Pencarian otomatis ditambah kata `karaoke` di belakang layar dan tidak ditampilkan ke pengguna. Hasil pencarian diprioritaskan dari sumber tanpa iklan, lalu diurutkan dari yang paling banyak diputar dan paling banyak disukai. Status iklan YouTube tidak dibuka publik, jadi hasil YouTube hanya bisa diberi tanda kemungkinan tanpa iklan, bukan jaminan.
 
@@ -13,7 +57,17 @@ Pencarian otomatis ditambah kata `karaoke` di belakang layar dan tidak ditampilk
 
 ```text
 karaokeku/
+├── index.html
+├── styles.css
+├── app.js
+├── manifest.webmanifest
+├── icon.svg
+├── icon-192.png
+├── icon-512.png
 ├── README.md
+├── docs/
+│   ├── desain.md
+│   └── mode-karaoke.md
 └── db/
     ├── schema.sql
     └── seed.sql
