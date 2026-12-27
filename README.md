@@ -19,7 +19,7 @@ Android dan TV memakai APK yang sama: satu aplikasi untuk HP, tablet, dan Androi
 - Panel antrean dan pencarian lagu yang bisa dibuka-tutup saat lagu diputar.
 - Penilaian menyanyi otomatis di akhir setiap lagu, tampil di tengah layar.
 - Pencarian suara: sebut judul lagu atau penyanyi, hasil langsung dicari.
-- Backsound piano di beranda yang berganti-ganti, bisa dimatikan di Pengaturan.
+- Backsound piano di beranda yang berganti-ganti, judul lagu yang sedang dimainkan tampil di tombol Backsound, bisa dimatikan di Pengaturan.
 - Selalu layar penuh, dengan indikator jam, baterai, dan koneksi di pojok layar.
 - Update otomatis: aplikasi mengecek versi terbaru setiap dibuka.
 

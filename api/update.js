@@ -5,10 +5,10 @@ module.exports = (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({
-    versionCode: 5,
-    versionName: '0.1.4',
-    notes: 'Beranda baru rak lagu: chip Indonesia/Internasional/Nasional dan kategori, Populer kartu thumbnail besar dengan Lihat Semua, Pilihan Cepat, dan Paling Sering Diputar dari riwayat lokal. Kolom kategori kiri dihapus agar beranda penuh, panel kanan Antrean dan Penilaian tetap. Kontrol panggung disederhanakan satu baris bersih, mengetuk video memunculkan kembali kontrol termasuk menu kecepatan. Backsound piano berganti-ganti bernuansa 10 lagu Indonesia keluarga dan bisa dipilih di Pengaturan.',
+    versionCode: 6,
+    versionName: '0.1.5',
+    notes: 'Desain pemutar baru yang bersih: tombol kembali bulat, pill kecepatan 1x, tombol Jeda/Putar bulat besar, Selanjutnya, dan pill kualitas HD. Ketuk video untuk menampilkan/menyembunyikan kontrol, ketuk dua kali sisi kiri/kanan untuk mundur/maju 10 detik. Panel Antrean/Cari Lagu lebih ramping dan tertutup otomatis. Lagu di antrean bisa diketuk untuk langsung diputar dan diurutkan prioritasnya. Backsound piano lembut langsung reff dengan judul lagu tampil, dan bunyi lagi setelah aplikasi dibuka ulang.',
     apkUrl: 'https://karaokeku-delta.vercel.app/api/apk',
-    sha256: 'c28d831d778aad5220eeced70c0d0d4a2048004855882e07d75a3a19a65cee84'
+    sha256: 'a654562d7da3186525562c4d65ef602f2a8c943eb7a790de06f3e795d7227576'
   });
 };
