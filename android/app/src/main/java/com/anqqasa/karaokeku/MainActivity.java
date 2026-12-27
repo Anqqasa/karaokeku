@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.app.UiModeManager;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
@@ -21,6 +23,7 @@ import android.provider.OpenableColumns;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -407,6 +410,23 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String getRemoteUrl() { return REMOTE_URL; }
 
         @JavascriptInterface
+        public String getDeviceInfo() {
+            JSONObject o = new JSONObject();
+            try {
+                UiModeManager ui = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+                boolean uiTv = ui != null
+                        && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+                boolean leanback = getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+                o.put("isTv", uiTv || leanback);
+                o.put("uiModeTv", uiTv);
+                o.put("leanback", leanback);
+                o.put("model", Build.MODEL == null ? "" : Build.MODEL);
+            } catch (Exception ignored) { }
+            return o.toString();
+        }
+
+        @JavascriptInterface
         public void requestPermission(String name) {
             runOnUiThread(() -> {
                 if ("mic".equals(name)) {
@@ -420,6 +440,20 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void pickFiles() { runOnUiThread(MainActivity.this::pickFiles); }
+
+        @JavascriptInterface
+        public void hideKeyboard() {
+            runOnUiThread(() -> {
+                try {
+                    InputMethodManager imm = (InputMethodManager)
+                            getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null && web != null) {
+                        imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+                    }
+                    if (web != null) web.clearFocus();
+                } catch (Exception ignored) { }
+            });
+        }
 
         /** Pencarian dari IP perangkat ini; server hanya cadangan di JS. */
         @JavascriptInterface

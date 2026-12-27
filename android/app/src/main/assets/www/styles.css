@@ -112,7 +112,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 .stage.hide-ui .time-label{opacity:0}
 /* Kontrol full screen: kapsul jelas tombol, sentuh besar */
 .stage-controls{position:absolute;left:0;right:0;bottom:62px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;padding:14px 16px 6px;background:linear-gradient(transparent,rgba(6,20,16,.82));transition:opacity .35s;z-index:6}
-.ctl{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;min-width:52px;padding:12px 16px;border-radius:999px;background:rgba(10,34,28,.94);color:var(--cream);border:2px solid rgba(244,234,216,.85);box-shadow:0 4px 16px rgba(0,0,0,.55),inset 0 1px 0 rgba(244,234,216,.18);font-weight:800;font-size:15px;letter-spacing:.01em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .08s,background .12s,color .12s}
+.ctl{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;min-width:52px;padding:12px 16px;border-radius:999px;background:rgba(10,34,28,.94);color:var(--cream);border:2px solid rgba(244,234,216,.85);box-shadow:0 4px 16px rgba(0,0,0,.55),inset 0 1px 0 rgba(244,234,216,.18);font-weight:800;font-size:15px;letter-spacing:.01em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .08s,background .12s,color .12s}
 .ctl svg{flex:none}
 .ctl:active{transform:scale(.94);background:var(--cream);color:#0E2A23}
 .ctl:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
@@ -168,7 +168,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
   .ind{font-size:12.5px}
   #indNetText{display:none}
   .ctl span{display:none}
-  .ctl.main span{display:inline}
+  .ctl.main span,.ctl.next span{display:inline}
   .ctl{padding:12px 14px}
 }
 
@@ -218,4 +218,58 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 @media (prefers-reduced-motion:reduce){
   .stage-media,.stage-top,.stage-controls,.song-progress,.next-marquee,.side-panel,.score-overlay,.ctl,.panel-close{transition:none}
   .panel-card,.result-row,.score-card,.qitem,.bump,.marquee-track span{animation:none}
+}
+
+/* Status memuat lagu + tombol ketuk bila autoplay terblokir */
+.loading-overlay{position:absolute;inset:0;right:0;display:flex;align-items:center;justify-content:center;background:rgba(6,20,16,.38);z-index:6;transition:right .45s cubic-bezier(.22,.9,.28,1)}
+.stage.panel-open .loading-overlay{right:26%}
+.loading-card{display:flex;flex-direction:column;align-items:center;gap:16px;color:var(--cream);font-size:19px;text-shadow:0 2px 8px rgba(0,0,0,.8);animation:fadeUp .35s ease both}
+.loading-ring{width:52px;height:52px;border-radius:50%;border:5px solid rgba(244,234,216,.3);border-top-color:var(--orange);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tap-play{display:inline-flex;align-items:center;gap:12px;min-height:64px;padding:16px 34px;border-radius:999px;background:var(--orange);color:#FFF7EA;border:2px solid #FFD9BE;box-shadow:0 8px 26px rgba(0,0,0,.6);font-size:19px;font-weight:800;cursor:pointer;transition:transform .08s}
+.tap-play:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.loading-ring{animation:none}.loading-card{animation:none}}
+
+/* Fokus remote TV: cincin oranye jelas dari jauh */
+button,input,.row,[tabindex]{transition:transform .16s ease,background-color .16s ease,box-shadow .16s ease}
+button:focus-visible,input:focus-visible,.row:focus-visible,[tabindex]:focus-visible{
+  outline:5px solid var(--orange);outline-offset:3px;
+  box-shadow:0 0 0 9px rgba(232,106,44,.45),0 10px 28px rgba(0,0,0,.55);
+  transform:scale(1.06);filter:brightness(1.22);position:relative;z-index:3}
+.cat:focus-visible,.mode:focus-visible{outline:5px solid var(--orange);outline-offset:2px}
+.ctl:focus-visible{background:#1D5546;color:#FFF7EA}
+.ctl.next:focus-visible{background:#FFF3DF;color:#0E2A23}
+.panel-card button:focus-visible,.result-row button:focus-visible{transform:scale(1.1)}
+@media (prefers-reduced-motion:reduce){
+  button:focus-visible,input:focus-visible,.row:focus-visible,[tabindex]:focus-visible{transform:none}
+}
+
+/* Pilihan perangkat: Otomatis / DTV / Android */
+.device-modes{display:flex;gap:10px;margin:12px 0;flex-wrap:wrap}
+.device-mode{min-height:52px;padding:12px 24px;border-radius:999px;background:rgba(244,234,216,.08);color:var(--cream);border:2px solid rgba(244,234,216,.55);font-weight:800;font-size:15px;cursor:pointer;transition:transform .1s,background .15s}
+.device-mode.on{background:var(--cream);color:#0E2A23;border-color:#FFF7EA}
+.device-mode:active{transform:scale(.94)}
+body.mode-dtv{font-size:18px}
+body.mode-dtv .ctl{min-height:62px;padding:16px 24px;font-size:17px}
+body.mode-dtv .ctl.main,body.mode-dtv .ctl.next{padding:18px 34px;font-size:19px}
+body.mode-dtv .cat,body.mode-dtv .mode,body.mode-dtv .device-mode{min-height:60px;font-size:17px}
+body.mode-dtv .hero h1{font-size:52px}
+body.mode-dtv .hero-compact h1{font-size:32px}
+body.mode-dtv .result-row .title{font-size:19px}
+body.mode-dtv .panel-card-main b{font-size:16px}
+body.mode-dtv .time-label{font-size:16px}
+body.mode-dtv button:focus-visible,body.mode-dtv input:focus-visible{
+  outline-width:7px;box-shadow:0 0 0 12px rgba(232,106,44,.5),0 12px 32px rgba(0,0,0,.6);transform:scale(1.09)}
+
+/* HP mendatar kecil: panel dan kontrol tetap muat */
+@media (max-width:900px){
+  .side-panel{width:40%;min-width:0;padding:12px}
+  .stage.panel-open .stage-media{width:60%}
+  .stage.panel-open .stage-top,.stage.panel-open .stage-controls,.stage.panel-open .song-progress,.stage.panel-open .next-marquee,.stage.panel-open .score-overlay,.stage.panel-open .loading-overlay{right:40%}
+  .panel-card img{width:72px;height:42px}
+  .panel-card-actions{flex-wrap:wrap}
+  .ctl{min-height:48px;padding:10px 13px;font-size:13px;gap:6px}
+  .ctl.main,.ctl.next{padding:12px 18px;font-size:14px}
+  .ctl.vol input{width:64px}
+  .stage-title b{font-size:20px}
 }

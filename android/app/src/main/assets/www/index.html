@@ -103,6 +103,16 @@
     <span id="scoreChipText">Menilai…</span>
     <span class="chip-meter"><i id="chipLevel"></i></span>
   </div>
+  <div class="loading-overlay" id="loadingOverlay" hidden>
+    <div class="loading-card">
+      <span class="loading-ring" aria-hidden="true"></span>
+      <b id="loadingText">Memuat lagu…</b>
+      <button class="tap-play" id="tapPlayBtn" type="button" hidden>
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <span>Ketuk untuk memutar</span>
+      </button>
+    </div>
+  </div>
   <div class="song-progress" id="songProgress" role="slider" aria-label="Posisi lagu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     <span class="time-label" id="timeElapsed">0:00</span>
     <div class="progress-track"><i id="progressFill"></i></div>
@@ -207,6 +217,17 @@
       <button class="ghost-btn" id="closePerm" type="button">Tutup</button>
     </div>
     <div class="perm-list" id="permList"></div>
+    <div class="qr-section" id="deviceSection">
+      <p class="label">Perangkat</p>
+      <h3>Mode tampilan</h3>
+      <p class="fineprint" id="deviceStatus">Otomatis</p>
+      <div class="device-modes" role="radiogroup" aria-label="Mode perangkat">
+        <button class="device-mode" data-device-mode="auto" type="button">Otomatis</button>
+        <button class="device-mode" data-device-mode="dtv" type="button">DTV</button>
+        <button class="device-mode" data-device-mode="android" type="button">Android</button>
+      </div>
+      <p class="fineprint">DTV: fokus remote sangat jelas, teks dan tombol lebih besar untuk jarak sofa. Android: mode HP/tablet sentuh. Navigasi remote tetap bekerja di semua mode.</p>
+    </div>
     <div class="qr-section" id="backsoundSection">
       <p class="label">Backsound beranda</p>
       <h3>Piano akustik hangat</h3>
