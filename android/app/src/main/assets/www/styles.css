@@ -578,3 +578,17 @@ input,textarea{-webkit-user-select:text;user-select:text}
   letter-spacing:.22em;text-align:center;margin:2px 0 14px;color:var(--cream)}
 .qr-box canvas{width:min(264px,68vw);height:auto}
 @media(max-width:900px){.room-code-big{font-size:36px}}
+
+/* Overlay YouTube saat jeda/selesai tidak bisa dimatikan resmi;
+   layar memuat dan layar nilai KaraokeKu sendiri dibuat pekat agar
+   judul/"Video lainnya" bawaan tidak tembus di belakangnya.
+   Tampilan dan pengaturan KaraokeKu tidak diubah. */
+.loading-overlay{background:rgba(6,20,16,.92)}
+.score-overlay{background:rgba(6,20,16,.93)}
+/* Tombol Putar antrean: pill oranye jelas, tetap clean */
+.qitem .qactions .qplay-btn{width:auto;height:38px;padding:0 14px;gap:6px;border-radius:999px;
+  border:1.5px solid #FFD9BE;background:#E86A2C;color:#FFF7EA;font-weight:800;font-size:13px;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit;
+  box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .08s,background .12s}
+.qitem .qactions .qplay-btn:active{transform:scale(.94);background:#C8541D}
+.qitem .qactions button{border-radius:999px}

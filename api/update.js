@@ -5,32 +5,14 @@ module.exports = (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({
-    versionCode: 9,
-    versionName: '0.1.8',
-    notes: 'Baru:\n' +
-      '• Website remote bisa memindai QR dengan kamera HP.\n' +
-      '• Kode ruangan tampil besar di Pengaturan > Remote beserta QR-nya.\n' +
-      'Diperbaiki:\n' +
-      '• Lagu yang dimasukkan ke antrean tidak hilang lagi, dari layar utama maupun remote.\n' +
-      '• Panel antrean tidak cepat tertutup sendiri.\n' +
-      'Tampilan:\n' +
-      '• Panel antrean, judul pemutar, dan pemberitahuan dibuat clean dan tidak tumpang tindih.\n' +
-      '• Area video dibuat sebersih mungkin dari elemen bawaan YouTube.',
+    versionCode: 10,
+    versionName: '0.1.9',
+    notes: 'Diperbaiki:\n• Tombol Putar di panel Antrean langsung melompat dan memutar lagu itu, dari keadaan jeda maupun jalan.\n• Lagu yang dijeda tidak hidup lagi sendiri.\n• Kontrol KaraokeKu tetap tampil saat lagu dijeda.\nTampilan:\n• Tombol Putar antrean dibuat jelas dan clean.\n• Layar memuat dan layar nilai dibuat pekat agar tampilan bawaan YouTube tidak tembus di belakangnya.',
     notesGrouped: [
-      { title: 'Baru', items: [
-        'Website remote bisa memindai QR dengan kamera HP.',
-        'Kode ruangan tampil besar di Pengaturan > Remote beserta QR-nya.'
-      ]},
-      { title: 'Diperbaiki', items: [
-        'Lagu yang dimasukkan ke antrean tidak hilang lagi, dari layar utama maupun remote.',
-        'Panel antrean tidak cepat tertutup sendiri.'
-      ]},
-      { title: 'Tampilan', items: [
-        'Panel antrean, judul pemutar, dan pemberitahuan dibuat clean dan tidak tumpang tindih.',
-        'Area video dibuat sebersih mungkin dari elemen bawaan YouTube.'
-      ]}
+      { title: 'Diperbaiki', items: ['Tombol Putar di panel Antrean langsung melompat dan memutar lagu itu, dari keadaan jeda maupun jalan.', 'Lagu yang dijeda tidak hidup lagi sendiri.', 'Kontrol KaraokeKu tetap tampil saat lagu dijeda.']},
+      { title: 'Tampilan', items: ['Tombol Putar antrean dibuat jelas dan clean.', 'Layar memuat dan layar nilai dibuat pekat agar tampilan bawaan YouTube tidak tembus di belakangnya.']}
     ],
     apkUrl: 'https://karaokeku-delta.vercel.app/api/apk',
-    sha256: 'f3b2a6d71042fe470df8ef01219de2cec0db72039f3d2ad8f8c50132e6cc0960'
+    sha256: '14e768c8468d46f745cc6c14981d414724616706ede326c7b1b6f66fd418f677'
   });
 };

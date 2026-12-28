@@ -5,7 +5,7 @@ module.exports = async (req, res) => {
     const base = 'https://karaokeku-delta.vercel.app/update-parts/part';
     const parts = [];
     for (let i = 0; i < 10; i++) {
-      const r = await fetch(base + i + '?v=f3b2a6d7', { headers: { 'Cache-Control': 'no-cache' } });
+      const r = await fetch(base + i + '?v=14e768c8', { headers: { 'Cache-Control': 'no-cache' } });
       if (!r.ok) break;
       parts.push(Buffer.from(await r.arrayBuffer()));
     }

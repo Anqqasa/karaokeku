@@ -9,8 +9,8 @@ const REMOTE_BASE = 'https://karaokeku-delta.vercel.app/?remote=1&room=';
 const ROOM_API = 'https://karaokeku-delta.vercel.app/api/room';
 const SEARCH_API = 'https://karaokeku-delta.vercel.app/api/search?q=';
 const UPDATE_API = 'https://karaokeku-delta.vercel.app/api/update';
-const APP_VERSION_CODE = 9;
-const APP_VERSION_NAME = '0.1.8';
+const APP_VERSION_CODE = 10;
+const APP_VERSION_NAME = '0.1.9';
 let pendingUpdate = null;
 let searchState = {status:'idle', query:'', items:[], error:''};
 
@@ -478,6 +478,7 @@ function renderQueue(){
     <li class="qitem${i===0?' qitem-next':''}"><i>${i+1}</i>
       <button class="qplay" data-qplay="${i}" type="button" title="Ketuk untuk langsung memutar lagu ini" aria-label="Putar sekarang: ${esc(q.title)}"><b>${esc(q.title)}</b><span>${q.type==='youtube'?'YouTube':'File Saya'}${q.sub&&q.sub!=='YouTube'&&q.sub!=='File Saya'?' · '+esc(q.sub):''}</span></button>
       <span class="qactions">${i===0?'<span class="next-tag">NEXT</span>':''}
+        <button class="qplay-btn" data-qplay="${i}" type="button" title="Putar sekarang" aria-label="Putar sekarang: ${esc(q.title)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span>Putar</span></button>
         <button data-qup="${i}" type="button" ${i===0?'disabled':''} title="Naikkan urutan (dahulukan)" aria-label="Naikkan urutan ${esc(q.title)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15 7-7 7 7"/></svg></button>
         <button data-qdown="${i}" type="button" ${i===queue.length-1?'disabled':''} title="Turunkan urutan" aria-label="Turunkan urutan ${esc(q.title)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></button>
         <button class="qremove" data-qremove="${i}" type="button" title="Hapus dari antrean" aria-label="Hapus ${esc(q.title)} dari antrean">✕</button>
@@ -511,15 +512,16 @@ function playQueueAt(i){
   if(!item) return;
   queue.splice(i,1); save();
   if($('stage').classList.contains('panel-open')) setPanel(false);
-  if(nowPlaying && scoringFor && Native && !scoreErrorMsg){
-    pendingPlayItem = item;
-    Native.stopScoring('skip');
-  } else if(nowPlaying && scoreErrorMsg){
-    pendingPlayItem = item;
-    showScoreMessage();
-  } else {
-    playNow(item);
-  }
+  /* Langsung lompat dan memutar lagu pilihan, dari keadaan jeda
+     maupun jalan: penilaian lagu sebelumnya dihentikan tanpa
+     menunggu layar nilai, penilaian lagu baru mulai otomatis
+     saat lagu baru benar-benar diputar. */
+  pendingPlayItem = null;
+  if(Native && scoringFor) Native.stopScoring('cancel');
+  scoringFor = null; scoreErrorMsg = '';
+  clearScoreTimers();
+  $('scoreOverlay').hidden = true;
+  playNow(item);
   toast('Memutar: '+item.title+(queue.length?' · lagu lain tetap di antrean':''));
 }
 /* Naik/turun urutan antrean: yang paling atas berlabel NEXT dan
@@ -691,7 +693,7 @@ function playYouTube(item){
           if(vid && nowPlaying.id && vid!==nowPlaying.id && e.data!==YT.PlayerState.PLAYING) return;
           if(e.data===YT.PlayerState.PLAYING){ desiredPlaying=true; hideLoading(); setPlayIcon(true); recordPlay(nowPlaying); startScoringOnce(); }
           else if(e.data===YT.PlayerState.BUFFERING){ if(desiredPlaying) showLoading('Memuat lagu…'); setPlayIcon(desiredPlaying); }
-          else if(e.data===YT.PlayerState.PAUSED){ desiredPlaying=false; setPlayIcon(false); if(Native) Native.pauseScoring(); }
+          else if(e.data===YT.PlayerState.PAUSED){ desiredPlaying=false; setPlayIcon(false); showUi(); if(Native) Native.pauseScoring(); }
           else if(e.data===YT.PlayerState.ENDED){ desiredPlaying=false; setPlayIcon(false); onSongEnded(); }
           else if(e.data===YT.PlayerState.CUED || e.data===YT.PlayerState.UNSTARTED){ setPlayIcon(desiredPlaying); }
         },
@@ -727,6 +729,7 @@ function watchPlayback(token, item, attempt){
   clearTimeout(playWatchdog);
   playWatchdog = setTimeout(()=>{
     if(token!==playToken || !nowPlaying) return;
+    if(!desiredPlaying) return; // pengguna menjeda: jangan hidupkan lagi sendiri
     let state = null;
     try{ state = (ytPlayer && ytReady) ? ytPlayer.getPlayerState() : null; }catch(e){}
     if(state===1){ hideLoading(); return; }              // PLAYING
@@ -1116,6 +1119,13 @@ function showUi(){
   clearTimeout(uiTimer);
   uiTimer = setTimeout(()=>{
     if(speedMenuOpen || qualityMenuOpen || $('stage').classList.contains('panel-open')){ showUi(); return; }
+    /* Saat lagu dijeda, kontrol KaraokeKu tetap tampil: auto-hide hanya
+       saat lagu berjalan. Begitu dijeda, pemutar YouTube menampilkan
+       overlay bawaannya (judul/channel, bagikan, Video lainnya) yang
+       tidak bisa dimatikan lewat parameter resmi; kontrol KaraokeKu
+       yang tetap tampil membuat pengguna tetap memegang kendali dan
+       melanjutkan hanya lewat tombol Putar KaraokeKu/API. */
+    if(nowPlaying && !desiredPlaying){ showUi(); return; }
     $('stage').classList.add('hide-ui');
   }, 4000);
 }
@@ -1895,8 +1905,10 @@ async function roomSync(){
           else if(queue.length) playNextFromQueue();
         } else if(cmd.type==='playItem' && cmd.item){
           const it={uid:cmd.item.uid,type:cmd.item.type,id:cmd.item.id,title:cmd.item.title,sub:cmd.item.sub,thumbnail:cmd.item.thumbnail,duration:cmd.item.duration,path:cmd.item.uri||''};
-          if(nowPlaying && scoringFor && Native && !scoreErrorMsg){ pendingPlayItem=it; Native.stopScoring('skip'); }
-          else playNow(it);
+          pendingPlayItem=null;
+          if(Native && scoringFor) Native.stopScoring('cancel');
+          scoringFor=null; scoreErrorMsg=''; clearScoreTimers(); $('scoreOverlay').hidden=true;
+          playNow(it);
         }
         roomDirty = true; needResync = true;
       }
